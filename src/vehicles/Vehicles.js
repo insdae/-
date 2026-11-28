@@ -943,7 +943,8 @@ export class VehicleManager {
   update(dt, rawDt, input) {
     const g = this.game;
     let ctl = null;
-    if (this.player && !this.player.removed && input.enabled && !g.walker?.active) {
+    const camMode = g.cameraCtl.mode;
+    if (this.player && !this.player.removed && input.enabled && !g.walker?.active && (camMode === 'third' || camMode === 'first')) {
       ctl = this.buildControl(input, rawDt);
       if (input.wasPressed('KeyR')) this.resetPlayer();
       if (input.wasPressed('Tab')) this.cycle();

@@ -225,7 +225,7 @@ export class Debris {
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), b.rot + (long ? 0 : Math.PI / 2));
     const pos = new THREE.Vector3(b.x, b.baseY + b.h + rh * 0.33, b.z);
     const scale = new THREE.Vector3(ow, rh, od);
-    this._new('roof' + b.roof, pos, q, scale, new THREE.Vector3(ow / 2, rh / 2, od / 2), new THREE.Vector3(0, -1, 0), {
+    return this._new('roof' + b.roof, pos, q, scale, new THREE.Vector3(ow / 2, rh / 2, od / 2), new THREE.Vector3(0, -1, 0), {
       color: b.roofColor, mass: ow * od * 0.5, bounce: 0.05, fric: 0.9, damaging: true,
       av: new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6),
       onLand: (p, sp) => { if (sp > 6) this._breakRoof(p); },

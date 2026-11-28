@@ -105,6 +105,7 @@ export class Terrain {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('aDelta', new THREE.BufferAttribute(new Float32Array(N * N), 1));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     this.geo = g;
     this._updateNormals(0, 0, TN, TN);
@@ -162,19 +163,21 @@ export class Terrain {
     this.groundTex = tex;
 
     const detail = makeNoiseTexture(256);
+    const grass = makeGrassTexture();
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0 });
     const env = this.env;
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uDetail = { value: detail };
+      sh.uniforms.uGrass = { value: grass };
       sh.uniforms.uSnow = env.uSnow;
       sh.uniforms.uSand = env.uSand;
       sh.uniforms.uWet = env.uWet;
       sh.uniforms.uTime = env.uTime;
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed,1.0)).xyz;');
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWP; attribute float aDelta; varying float vDelta;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed,1.0)).xyz; vDelta = aDelta;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nuniform sampler2D uDetail;\nuniform float uSnow; uniform float uSand; uniform float uWet; uniform float uTime;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying float vDelta;\nuniform sampler2D uDetail; uniform sampler2D uGrass;\nuniform float uSnow; uniform float uSand; uniform float uWet; uniform float uTime;')
         .replace('#include <map_fragment>', `
           vec2 zuv = vec2((vWP.x + ${HALF.toFixed(1)}) / ${SIZE.toFixed(1)}, (vWP.z + ${HALF.toFixed(1)}) / ${SIZE.toFixed(1)});
           vec4 sampledDiffuseColor = texture2D(map, zuv);
@@ -183,7 +186,21 @@ export class Terrain {
           float dn2 = texture2D(uDetail, vWP.xz / 1.7).b;
           diffuseColor.rgb *= 0.7 + 0.55 * dn + 0.22 * (dn2 - 0.5);
           diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.333))), diffuseColor.rgb, 0.82);
+          {
+            // crisp grass / gravel detail close to the camera
+            float green = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 9.0, 0.0, 1.0);
+            float camD = length(vWP - cameraPosition);
+            float near = 1.0 - smoothstep(40.0, 160.0, camD);
+            vec3 gt = texture2D(uGrass, vWP.xz / 2.3).rgb;
+            vec3 gt2 = texture2D(uGrass, vWP.xz / 0.9 + 0.37).rgb;
+            float lum = dot(gt * 0.6 + gt2 * 0.4, vec3(0.333));
+            diffuseColor.rgb *= mix(1.0, 0.55 + lum * 1.1, near * (0.45 + 0.55 * green));
+          }
           float slope = 1.0 - clamp(vNormal.y * 1.0, 0.0, 1.0);
+          float rock = smoothstep(1.5, 9.0, vDelta);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.16, 0.14, 0.13), vec3(0.3, 0.26, 0.23), dn), rock);
+          float crater = smoothstep(-0.6, -3.0, vDelta);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.14, 0.11) * (0.7 + 0.5 * dn), crater * 0.85);
           float snowAmt = smoothstep(0.0, 1.0, uSnow * 1.3 - dn * 0.35);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.98), snowAmt);
           float sandAmt = smoothstep(0.0, 1.0, uSand * 1.25 - dn * 0.4);
@@ -192,7 +209,7 @@ export class Terrain {
         `)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.35, uWet * 0.7);');
     };
-    mat.customProgramCacheKey = () => 'terrain-v1';
+    mat.customProgramCacheKey = () => 'terrain-v3';
     this.mesh = new THREE.Mesh(g, mat);
     this.mesh.receiveShadow = true;
     this.mesh.name = 'terrain';
@@ -252,17 +269,18 @@ export class Terrain {
     const mat = new THREE.MeshStandardMaterial({
       color: 0x24423f, roughness: 0.06, metalness: 0.0, transparent: true, opacity: 0.9,
     });
-    this.waterUniforms = { uFlood: { value: 0 } };
+    this.waterUniforms = { uFlood: { value: 0 }, uIce: { value: 0 } };
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = env.uTime;
       sh.uniforms.uFlood = this.waterUniforms.uFlood;
+      sh.uniforms.uIce = this.waterUniforms.uIce;
       sh.uniforms.uWind = env.uWind;
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed,1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-          varying vec3 vWP; uniform float uTime; uniform float uFlood; uniform float uWind;
+          varying vec3 vWP; uniform float uTime; uniform float uFlood; uniform float uWind; uniform float uIce;
           vec2 whash(vec2 p){ p = vec2(dot(p,vec2(127.1,311.7)), dot(p,vec2(269.5,183.3))); return -1.0 + 2.0*fract(sin(p)*43758.5453); }
           float wnoise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);
             return mix(mix(dot(whash(i),f), dot(whash(i+vec2(1,0)),f-vec2(1,0)),u.x), mix(dot(whash(i+vec2(0,1)),f-vec2(0,1)), dot(whash(i+vec2(1,1)),f-vec2(1,1)),u.x),u.y); }
@@ -270,11 +288,13 @@ export class Terrain {
         `)
         .replace('#include <color_fragment>', `#include <color_fragment>
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.27, 0.17), uFlood);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.88, 0.94), uIce);
+          diffuseColor.a = mix(diffuseColor.a, 1.0, uIce);
         `)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           {
             float e = 0.6;
-            float amp = 0.55 + uWind * 1.6;
+            float amp = (0.55 + uWind * 1.6) * (1.0 - uIce * 0.9);
             float h0 = wh(vWP.xz);
             float hx = wh(vWP.xz + vec2(e, 0.0));
             float hz = wh(vWP.xz + vec2(0.0, e));
@@ -283,7 +303,7 @@ export class Terrain {
           }
         `);
     };
-    mat.customProgramCacheKey = () => 'water-v1';
+    mat.customProgramCacheKey = () => 'water-v2';
     this.water = new THREE.Mesh(g, mat);
     this.water.position.y = this.waterLevel;
     this.water.renderOrder = 2;
@@ -335,10 +355,12 @@ export class Terrain {
         const k = j * N + i;
         this.h[k] += dh;
         pos[k * 3 + 1] = this.h[k];
+        this.geo.attributes.aDelta.array[k] = this.h[k] - this.h0[k];
       }
     this._updateNormals(i0 - 1, j0 - 1, i1 + 1, j1 + 1);
     this.geo.attributes.position.needsUpdate = true;
     this.geo.attributes.normal.needsUpdate = true;
+    this.geo.attributes.aDelta.needsUpdate = true;
     this.dirty = true;
   }
 
@@ -357,10 +379,12 @@ export class Terrain {
         if (d < 0.12) target -= height * 0.25 * (1 - d / 0.12); // crater on top
         this.h[k] = Math.max(this.h[k], target);
         pos[k * 3 + 1] = this.h[k];
+        this.geo.attributes.aDelta.array[k] = this.h[k] - this.h0[k];
       }
     this._updateNormals(i0 - 1, j0 - 1, i1 + 1, j1 + 1);
     this.geo.attributes.position.needsUpdate = true;
     this.geo.attributes.normal.needsUpdate = true;
+    this.geo.attributes.aDelta.needsUpdate = true;
   }
 
   reset() {
@@ -370,9 +394,44 @@ export class Terrain {
     this._updateNormals(0, 0, TN, TN);
     this.geo.attributes.position.needsUpdate = true;
     this.geo.attributes.normal.needsUpdate = true;
+    this.geo.attributes.aDelta.array.fill(0);
+    this.geo.attributes.aDelta.needsUpdate = true;
     this.setWaterLevel(this.baseWaterLevel);
     this.waterUniforms.uFlood.value = 0;
+    this.waterUniforms.uIce.value = 0;
   }
+}
+
+export function makeGrassTexture() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, S, S);
+  let seed = 3;
+  const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 2600; i++) {
+    const x = r() * S, y = r() * S, l = 3 + r() * 7, a = -Math.PI / 2 + (r() - 0.5) * 1.2;
+    const v = 90 + r() * 120 | 0;
+    ctx.strokeStyle = `rgb(${v},${v},${v})`;
+    ctx.lineWidth = 0.8 + r();
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 300; i++) {
+    const v = 40 + r() * 60 | 0;
+    ctx.fillStyle = `rgba(${v},${v},${v},0.6)`;
+    ctx.beginPath();
+    ctx.arc(r() * S, r() * S, 0.6 + r() * 1.6, 0, 6.3);
+    ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
 }
 
 export function makeNoiseTexture(size) {

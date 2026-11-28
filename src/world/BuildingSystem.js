@@ -171,6 +171,7 @@ export class BuildingSystem {
         maxH = Math.max(maxH, hh);
       }
       b.groundY = minH;
+      b.maxGroundY = maxH;
       b.baseY = minH - 0.3 + (s.base ?? 0);
       if (!s.base) b.h += Math.min(3, maxH - minH) * 0; // keep floors aligned
       if (!b.roofColor) b.roofColor = pickRoofColor(rng);
@@ -482,14 +483,14 @@ export class BuildingSystem {
     b.cells = c;
     b.state = 1;
     this.stats.damaged++;
-    this._buildingMatrix(b, _m);
+    const bm = this._buildingMatrix(b, new THREE.Matrix4());
     for (let iy = 0; iy < ny; iy++)
       for (let iz = 0; iz < nz; iz++)
         for (let ix = 0; ix < nx; ix++) {
           const i = ix + nx * (iz + nz * iy);
           c.alive[i] = 1;
           c.hp[i] = b.strength * (0.8 + 0.4 * hash1(i + b.seed)) * (iy === 0 ? 1.4 : 1);
-          this._writeCell(b, i, _m, 0);
+          this._writeCell(b, i, bm, 0);
         }
     this._markDirty(start, start + count - 1);
     // hide intact

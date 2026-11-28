@@ -19,6 +19,10 @@ import { Destruction } from './Destruction.js';
 import { Projectiles } from '../vehicles/Weapons.js';
 import { VehicleManager } from '../vehicles/Vehicles.js';
 import { AudioSystem } from '../audio/AudioSystem.js';
+import { DisasterManager } from '../disasters/Disasters.js';
+import { Traffic } from '../vehicles/Traffic.js';
+import { Walker } from './Walker.js';
+import { districtAt } from '../world/CityGen.js';
 import { clamp } from './utils.js';
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -124,6 +128,9 @@ export class Game {
     this.projectiles = new Projectiles(this);
     this.vehicles = new VehicleManager(this);
     this.audio = new AudioSystem(this);
+    this.disasters = new DisasterManager(this);
+    this.traffic = new Traffic(this);
+    this.walker = new Walker(this);
     const unlock = () => { this.audio.init(); };
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
@@ -180,6 +187,8 @@ export class Game {
     }
   }
 
+  cityDistrict(x, z) { return districtAt(x, z); }
+
   // Screen-space pick against terrain + buildings. nx, ny in NDC.
   pickRay(nx, ny) {
     const ray = new THREE.Raycaster();
@@ -235,6 +244,23 @@ export class Game {
     return this.raycast(r.origin, r.direction, 8000);
   }
 
+  resetCity() {
+    this.disasters.reset();
+    this.vehicles.reset();
+    this.projectiles.reset();
+    this.debris.reset();
+    this.fx.reset();
+    this.destruction.reset();
+    this.buildings.reset();
+    this.pieces.reset();
+    this.props.reset();
+    this.terrain.reset();
+    if (this.traffic) this.traffic.reset();
+    if (this.walker) this.walker.reset?.();
+    this.audio?.stopLoops();
+    this.stats = { explosions: 0, vehiclesDestroyed: 0, treesDestroyed: 0, propsDestroyed: 0, damageUAH: 0 };
+  }
+
   // Advance the simulation without rendering (testing/benchmarks)
   debugStep(n = 60, dt = 1 / 60) {
     for (let i = 0; i < n; i++) this.update(dt, dt);
@@ -257,8 +283,11 @@ export class Game {
   update(dt, rawDt) {
     if (this.onBeforeUpdate) this.onBeforeUpdate(dt, rawDt);
     this.vehicles.update(dt, rawDt, this.input);
+    this.walker.update(dt, rawDt);
+    this.traffic.update(dt);
     this.projectiles.update(dt);
     for (const s of this.systems) s.update(dt, rawDt);
+    this.disasters.update(dt);
     this.destruction.update(dt);
     this.buildings.update(dt);
     this.pieces.update();

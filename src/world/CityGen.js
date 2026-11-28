@@ -258,7 +258,7 @@ export function generateCity(seed = 1709) {
   // Railway service road
   {
     const pts = [];
-    for (let z = -1700; z <= 1900; z += 60) pts.push([railX(z) + 44, z]);
+    for (let z = -1700; z <= 1900; z += 60) pts.push([railX(z) + 105, z]);
     roads.addPolyline(pts, 'street', 'ул. Привокзальная');
   }
 
@@ -473,11 +473,20 @@ export function generateCity(seed = 1709) {
         const cx = A.x + e.dx * (t + s.w / 2) + nx * side * off;
         const cz = A.z + e.dz * (t + s.w / 2) + nz * side * off;
         s.front = side === 1 ? 2 : 0;
+        if (s.plot) {
+          // the whole garden plot must be free so fences never cut through neighbours
+          s.plotW = s.w + rng.range(6, 12);
+          s.plotD = rng.range(28, 36);
+          const off0 = T.width / 2 + T.sidewalk + 0.4;
+          const pcx = A.x + e.dx * (t + s.w / 2) + nx * side * (off0 + s.plotD / 2);
+          const pcz = A.z + e.dz * (t + s.w / 2) + nz * side * (off0 + s.plotD / 2);
+          if (!zone.isFree(pcx, pcz, s.plotW + 1, s.plotD - 1.5, rot, BUILD_LUT)) { t += 3; continue; }
+        }
         const b = placeBuilding(cx, cz, rot, s, probe);
         if (b) {
           if (s.plot) addPlot(b, side, e, T, s, rot, nx, nz, t);
           if (s.parking) addParking(b, side, e, T, s, rot, nx, nz, t);
-          t += s.w + (s.gap ?? 2);
+          t += (s.plot ? Math.max(s.w, s.plotW) + 0.5 : s.w) + (s.gap ?? 2);
         } else t += 3;
       }
     }
@@ -485,8 +494,8 @@ export function generateCity(seed = 1709) {
 
   function addPlot(b, side, e, T, s, rot, nx, nz, t) {
     const A = roads.nodes[e.a];
-    const plotW = s.w + rng.range(6, 12);
-    const plotD = rng.range(28, 36);
+    const plotW = s.plotW;
+    const plotD = s.plotD;
     const off0 = T.width / 2 + T.sidewalk + 0.4;
     const cx = A.x + e.dx * (t + s.w / 2) + nx * side * (off0 + plotD / 2);
     const cz = A.z + e.dz * (t + s.w / 2) + nz * side * (off0 + plotD / 2);
@@ -606,6 +615,8 @@ export function generateCity(seed = 1709) {
       for (let t = A.maxW / 2 + 4; t < e.len - B.maxW / 2 - 4; t += step, k++) {
         const s2 = e.type === 'street' ? (k % 2 ? 1 : -1) : side;
         const x = A.x + e.dx * t + nx * s2 * off, z = A.z + e.dz * t + nz * s2 * off;
+        const lz = zone.get(x, z);
+        if (lz === ZONE.WATER || lz === ZONE.BUILDING) continue;
         lamps.push({ x, z, rot: Math.atan2(nx * s2, nz * s2) + Math.PI, h: e.type === 'highway' ? 11 : e.type === 'lane' ? 7 : 9, type: e.type === 'pedestrian' ? 1 : 0 });
       }
     }

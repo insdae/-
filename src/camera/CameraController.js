@@ -104,16 +104,21 @@ export class CameraController {
       return;
     }
 
-    if (this.mode === 'top') {
+    if (this.mode === 'walk' && this.game.walker?.active) {
+      this.game.walker.camera(pos, quat);
+      this.focus.copy(this.game.walker.pos);
+    } else if (this.mode === 'top') {
       const speed = this.dist * 0.9 * (inp.key('ShiftLeft') ? 2.5 : 1);
       const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
       const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
-      const ax = inp.axis('KeyA', 'KeyD') + inp.axis('ArrowLeft', 'ArrowRight');
-      const az = inp.axis('KeyS', 'KeyW') + inp.axis('ArrowDown', 'ArrowUp');
+      const ax = inp.axis('KeyA', 'KeyD');
+      const az = inp.axis('KeyS', 'KeyW');
       this.target.x += (rx * ax + fx * az) * speed * rawDt;
       this.target.z += (rz * ax + fz * az) * speed * rawDt;
-      if (inp.key('KeyQ')) this.yawT += 1.4 * rawDt;
-      if (inp.key('KeyE')) this.yawT -= 1.4 * rawDt;
+      if (inp.key('ArrowLeft')) this.yawT += 1.4 * rawDt;
+      if (inp.key('ArrowRight')) this.yawT -= 1.4 * rawDt;
+      if (inp.key('ArrowUp')) this.pitchT += 0.8 * rawDt;
+      if (inp.key('ArrowDown')) this.pitchT -= 0.8 * rawDt;
       if (m.down[2]) {
         this.yawT -= m.dx * 0.005 * sens;
         this.pitchT += m.dy * 0.004 * sens * (this.invertY ? -1 : 1);
@@ -227,7 +232,7 @@ export class CameraController {
       const f = _v.set(0, 0, -1).applyQuaternion(quat);
       const r = _v2.set(1, 0, 0).applyQuaternion(quat);
       const ax = inp.axis('KeyA', 'KeyD'), az = inp.axis('KeyS', 'KeyW');
-      const ay = (inp.key('Space') || inp.key('KeyE') ? 1 : 0) - (inp.key('KeyC') || inp.key('KeyQ') ? 1 : 0);
+      const ay = (inp.key('Space') ? 1 : 0) - (inp.key('KeyC') || inp.key('KeyQ') ? 1 : 0);
       this.freePos.addScaledVector(f, az * sp * rawDt).addScaledVector(r, ax * sp * rawDt);
       this.freePos.y += ay * sp * rawDt;
       if (m.wheel) this.freePos.addScaledVector(f, -m.wheel * 12);

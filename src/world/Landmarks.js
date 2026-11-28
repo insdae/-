@@ -411,6 +411,7 @@ function buildBridges(ps, terrain, roadsRenderer, city) {
           return a || b;
         } : support,
         deck: { cx, cz, ux: e.dx, uz: e.dz, hl: segLen / 2, hw: width / 2, y0: ya + 0.08, y1: yb + 0.08 },
+        tag: { bridgeEdge: e.id },
       });
     }
   }
