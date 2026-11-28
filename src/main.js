@@ -7,6 +7,7 @@ const text = document.getElementById('load-text');
 async function boot() {
   const game = new Game(canvas);
   window.game = game;
+  window.THREE_V = (await import('three')).Vector3;
   try {
     await game.init((p, msg) => {
       fill.style.width = `${Math.round(p * 100)}%`;

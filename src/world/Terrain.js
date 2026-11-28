@@ -146,6 +146,13 @@ export class Terrain {
         d[o + 3] = 255;
       }
     ctx.putImageData(img, 0, 0);
+    // soften the 2 m raster stair-steps
+    const soft = document.createElement('canvas');
+    soft.width = soft.height = ZN;
+    const sctx = soft.getContext('2d');
+    sctx.filter = 'blur(0.8px)';
+    sctx.drawImage(canvas, 0, 0);
+    ctx.drawImage(soft, 0, 0);
     this.zoneCanvas = canvas;
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;

@@ -13,6 +13,12 @@ import { PieceSystem } from '../world/Pieces.js';
 import { buildLandmarks } from '../world/Landmarks.js';
 import { Environment } from '../env/Environment.js';
 import { CameraController } from '../camera/CameraController.js';
+import { Effects } from '../fx/Effects.js';
+import { Debris } from '../physics/Debris.js';
+import { Destruction } from './Destruction.js';
+import { Projectiles } from '../vehicles/Weapons.js';
+import { VehicleManager } from '../vehicles/Vehicles.js';
+import { AudioSystem } from '../audio/AudioSystem.js';
 import { clamp } from './utils.js';
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -103,6 +109,24 @@ export class Game {
     await nextFrame();
     this.pieces = new PieceSystem(this.scene);
     this.landmarks = buildLandmarks(this.pieces, this.terrain, this.buildings, this.roads, this.city);
+
+    progress(0.86, 'Физика и эффекты…');
+    await nextFrame();
+    this.fx = new Effects(this);
+    this.debris = new Debris(this.scene, this);
+    this.debris.init();
+    this.debris.onImpact = (p, s) => this.fx.debrisImpact(p, s);
+    this.buildings.debris = this.debris;
+    this.buildings.fx = this.fx;
+    this.pieces.debris = this.debris;
+    this.pieces.fx = this.fx;
+    this.destruction = new Destruction(this);
+    this.projectiles = new Projectiles(this);
+    this.vehicles = new VehicleManager(this);
+    this.audio = new AudioSystem(this);
+    const unlock = () => { this.audio.init(); };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
 
     this.cameraCtl = new CameraController(this.camera, this.input, this);
     this.cameraCtl.sensitivity = this.settings.sensitivity;
@@ -211,6 +235,11 @@ export class Game {
     return this.raycast(r.origin, r.direction, 8000);
   }
 
+  // Advance the simulation without rendering (testing/benchmarks)
+  debugStep(n = 60, dt = 1 / 60) {
+    for (let i = 0; i < n; i++) this.update(dt, dt);
+  }
+
   start() {
     this.renderer.setAnimationLoop(() => this.frame());
   }
@@ -227,10 +256,16 @@ export class Game {
 
   update(dt, rawDt) {
     if (this.onBeforeUpdate) this.onBeforeUpdate(dt, rawDt);
+    this.vehicles.update(dt, rawDt, this.input);
+    this.projectiles.update(dt);
     for (const s of this.systems) s.update(dt, rawDt);
+    this.destruction.update(dt);
     this.buildings.update(dt);
     this.pieces.update();
+    this.debris.update(dt);
+    this.fx.update(dt);
     this.cameraCtl.update(dt, rawDt);
+    this.audio.update(rawDt);
     const cam = this.camera.position;
     this.environment.shadowSize = clamp((cam.y - this.terrain.height(cam.x, cam.z)) * 1.1 + 120, 160, 900);
     this.environment.update(dt, this.cameraCtl.focus, this.camera);

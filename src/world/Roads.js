@@ -29,7 +29,7 @@ function roadTexture(type) {
     ctx.fillRect(0, 0, 10, H);
     ctx.fillRect(W - 10, 0, 10, H);
   } else {
-    ctx.fillStyle = type === 'lane' ? '#4a4a4b' : '#3b3c3e';
+    ctx.fillStyle = type === 'lane' ? '#434344' : '#3b3c3e';
     ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < 6000; i++) {
       const v = rng.range(40, 95) | 0;
@@ -52,8 +52,8 @@ function roadTexture(type) {
     }
     // tyre tracks
     ctx.fillStyle = 'rgba(20,20,22,0.18)';
-    const T = ROAD_TYPES[type];
-    const lanes = Math.max(1, T.lanes);
+    const T = ROAD_TYPES[type] || ROAD_TYPES.street;
+    const lanes = type === 'asphalt' ? 0 : Math.max(1, T.lanes);
     for (let l = 0; l < lanes; l++) {
       const cx = ((l + 0.5) / lanes) * W;
       ctx.fillRect(cx - W / lanes * 0.3, 0, W / lanes * 0.12, H);
@@ -311,7 +311,7 @@ export class Roads {
     // fix normals to point up
     const nr = geo.attributes.normal;
     for (let i = 0; i < nr.count; i++) if (nr.getY(i) < 0) nr.setXYZ(i, -nr.getX(i), -nr.getY(i), -nr.getZ(i));
-    const tex = roadTexture('lane');
+    const tex = roadTexture('asphalt');
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     const mat = makeMaterial(tex, 3, 0.92, this.env);
     mat.map = tex;
