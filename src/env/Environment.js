@@ -191,7 +191,7 @@ export class Environment {
     // lights
     const sunVis = clamp(1 - w.cloud * 0.75 - w.dark * 0.8 - w.tintAmt * 0.5, 0.08, 1);
     const dayI = smoothstep(-0.05, 0.25, elev);
-    const moonI = night * 0.32;
+    const moonI = night * 0.16;
     if (elev > -0.02) {
       this.sun.position.copy(sd).multiplyScalar(1500);
       this.sun.color.setRGB(1, 0.96, 0.9).lerp(C(1, 0.62, 0.38), sunset);
@@ -205,14 +205,14 @@ export class Environment {
     this.sun.intensity += this.flash * 2.5;
     this.hemi.color.copy(zen).lerp(C(0.8, 0.85, 0.95), 0.35 * (1 - night));
     this.hemi.groundColor.setRGB(0.36, 0.33, 0.27).multiplyScalar(lerp(1, 0.15, night));
-    this.hemi.intensity = lerp(0.62, 0.22, night) * (1 - w.dark * 0.4) + this.flash * 1.5;
+    this.hemi.intensity = lerp(0.62, 0.1, night) * (1 - w.dark * 0.4) + this.flash * 1.5;
 
     // fog
     const fogC = hor.clone().lerp(w.tint, w.tintAmt * 0.9);
     if (w.snow > 0.05) fogC.lerp(C(0.85, 0.88, 0.92).multiplyScalar(1 - night * 0.85), w.snow * 0.7);
     this.fog.color.copy(fogC);
     this.fog.density = 0.00014 + w.fog * 0.004 + w.cloud * 0.00006;
-    this.renderer.toneMappingExposure = lerp(0.88, 1.3, night) * (1 + w.dark * 0.15);
+    this.renderer.toneMappingExposure = lerp(0.88, 1.2, night) * (1 + w.dark * 0.15);
 
     // shared shader uniforms
     this.env.uWet.value = w.wet;
@@ -247,7 +247,7 @@ export class Environment {
       const prev = this.envRT;
       this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.1, 200);
       this.scene.environment = this.envRT.texture;
-      this.scene.environmentIntensity = lerp(0.75, 0.3, night);
+      this.scene.environmentIntensity = lerp(0.75, 0.16, night);
       if (prev) prev.dispose();
     }
   }

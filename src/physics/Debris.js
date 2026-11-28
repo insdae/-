@@ -368,7 +368,8 @@ export class Debris {
   }
 
   _ground(x, z) {
-    return this.game.terrain.height(x, z) + this.game.buildings.heapHeight(x, z);
+    const t = this.game.terrain.height(x, z);
+    return this.game.buildings.heaps.count ? t + this.game.buildings.heapHeight(x, z) : t;
   }
 
   _support(p) {
@@ -378,12 +379,21 @@ export class Debris {
     return Math.abs(m10) * p.half.x + Math.abs(m11) * p.half.y + Math.abs(m12) * p.half.z;
   }
 
-  _step(dt) {
+  _step(dt0) {
     const buildings = this.game.buildings;
     const water = this.game.terrain.waterLevel;
     const fields = this.fields;
+    const cam = this.game.camera.position;
+    this._frame = (this._frame || 0) + 1;
     for (const p of this.list) {
       if (p.dead) continue;
+      let dt = dt0;
+      // distant pieces are simulated at half rate
+      const dcx = p.pos.x - cam.x, dcz = p.pos.z - cam.z;
+      if (dcx * dcx + dcz * dcz > 490000 && !p.mesh) {
+        if (((this._frame + p.slot) & 1) === 1) continue;
+        dt = dt0 * 2;
+      }
       p.age += dt;
       if (p.age > p.life) {
         p.shrink -= dt * 0.5;
@@ -422,9 +432,13 @@ export class Debris {
         p.q.premultiply(_q2).normalize();
       }
       let onGround = false;
-      // building collision (solid material)
+      // building collision (solid material) - only while airborne or moving fast
       const speed2 = v.x * v.x + v.y * v.y + v.z * v.z;
-      if (speed2 > 0.05 || p.kind === 'mesh') {
+      const lowEst = this._support(p);
+      const estX = nx, estZ = nz;
+      const gyEst = this._ground(nx, nz);
+      const airborne = ny - lowEst > gyEst + 0.35;
+      if ((speed2 > 0.05 && (airborne || speed2 > 9)) || p.kind === 'mesh') {
         const hitB = buildings.solidAt(nx, ny, nz);
         if (hitB) {
           if (!buildings.solidAt(px, ny, pz)) {
@@ -450,8 +464,8 @@ export class Debris {
         }
       }
       // ground
-      const gy = this._ground(nx, nz);
-      const low = this._support(p);
+      const gy = nx === estX && nz === estZ ? gyEst : this._ground(nx, nz);
+      const low = lowEst;
       if (ny - low < gy) {
         const imp = -v.y;
         ny = gy + low;

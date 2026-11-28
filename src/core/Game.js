@@ -101,6 +101,7 @@ export class Game {
     await nextFrame();
     this.roads = new Roads(this.scene, this.terrain, this.env);
     this.roads.build(this.city);
+    this.terrain.onDeform = (x, z, r) => this.roads.deform(x, z, r);
     progress(0.55, 'Здания…');
     await nextFrame();
     this.buildings = new BuildingSystem(this.scene, this.terrain, this.env);
@@ -255,6 +256,7 @@ export class Game {
     this.pieces.reset();
     this.props.reset();
     this.terrain.reset();
+    this.roads.reset();
     if (this.traffic) this.traffic.reset();
     if (this.walker) this.walker.reset?.();
     this.audio?.stopLoops();

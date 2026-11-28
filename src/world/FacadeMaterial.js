@@ -236,7 +236,8 @@ void facadeEval(inout vec3 albedo) {
     gFarCol = mix(wall * 0.92, curtainWall ? wall * 0.7 : vec3(0.17, 0.19, 0.22), clamp(wf, 0.0, 0.9));
     if (style == 15) gFarCol = vec3(0.85, 0.55, 0.5);
     if (style == 12) gFarCol = vec3(0.62);
-    gFarEmis = vec3(1.0, 0.8, 0.55) * uNight * uNight * 0.16 * wf;
+    float cellLit = step(fh3(vec3(floor(hc / (bw * 2.0)), floor(fl / 2.0), float(face) + seed)), 0.3 * uNight);
+    gFarEmis = vec3(1.0, 0.78, 0.5) * cellLit * uNight * 0.05 * wf;
   }
   float bay = floor(hc / bw);
   float fx = fract(hc / bw);

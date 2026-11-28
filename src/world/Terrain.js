@@ -71,6 +71,18 @@ export class Terrain {
     return c + (b - c) * (1 - u) + (d - c) * (1 - v);
   }
 
+  heightOriginal(x, z) {
+    let fx = (x + HALF) / TS, fz = (z + HALF) / TS;
+    fx = clamp(fx, 0, TN - 1e-4);
+    fz = clamp(fz, 0, TN - 1e-4);
+    const i = Math.floor(fx), j = Math.floor(fz);
+    const u = fx - i, v = fz - j;
+    const N = this.N, h = this.h0;
+    const a = h[j * N + i], d = h[j * N + i + 1], b = h[(j + 1) * N + i], c = h[(j + 1) * N + i + 1];
+    if (u + v <= 1) return a + (d - a) * u + (b - a) * v;
+    return c + (b - c) * (1 - u) + (d - c) * (1 - v);
+  }
+
   normal(x, z, out = new THREE.Vector3()) {
     const e = 2;
     const hx = this.height(x + e, z) - this.height(x - e, z);
@@ -362,6 +374,7 @@ export class Terrain {
     this.geo.attributes.normal.needsUpdate = true;
     this.geo.attributes.aDelta.needsUpdate = true;
     this.dirty = true;
+    if (this.onDeform) this.onDeform(x, z, radius);
   }
 
   raise(x, z, radius, height, shape = 'cone') {
@@ -385,6 +398,7 @@ export class Terrain {
     this.geo.attributes.position.needsUpdate = true;
     this.geo.attributes.normal.needsUpdate = true;
     this.geo.attributes.aDelta.needsUpdate = true;
+    if (this.onDeform) this.onDeform(x, z, radius);
   }
 
   reset() {

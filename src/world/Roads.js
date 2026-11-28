@@ -147,6 +147,52 @@ export class Roads {
     scene.add(this.group);
   }
 
+  // Lower road / sidewalk / curb vertices into a crater so the road surface is visibly damaged.
+  deform(x, z, r) {
+    const R = r * 1.6, R2 = R * R;
+    for (const mesh of this.group.children) {
+      const geo = mesh.geometry;
+      if (!geo || !geo.attributes.position || mesh.userData.static) continue;
+      const pos = geo.attributes.position;
+      const arr = pos.array;
+      if (!mesh.userData.off) {
+        // per-vertex height offset above the original terrain
+        const off = new Float32Array(pos.count);
+        for (let i = 0; i < pos.count; i++) off[i] = arr[i * 3 + 1] - this.terrain.heightOriginal(arr[i * 3], arr[i * 3 + 2]);
+        mesh.userData.off = off;
+        mesh.userData.orig = arr.slice();
+        geo.computeBoundingBox();
+      }
+      const bb = geo.boundingBox;
+      if (x + R < bb.min.x || x - R > bb.max.x || z + R < bb.min.z || z - R > bb.max.z) continue;
+      const off = mesh.userData.off;
+      let changed = false;
+      for (let i = 0; i < pos.count; i++) {
+        const dx = arr[i * 3] - x, dz = arr[i * 3 + 2] - z;
+        if (dx * dx + dz * dz > R2) continue;
+        arr[i * 3 + 1] = this.terrain.height(arr[i * 3], arr[i * 3 + 2]) + off[i];
+        changed = true;
+      }
+      if (changed) {
+        pos.needsUpdate = true;
+        geo.computeVertexNormals();
+        this.dirtyMeshes = this.dirtyMeshes || new Set();
+        this.dirtyMeshes.add(mesh);
+      }
+    }
+  }
+
+  reset() {
+    if (!this.dirtyMeshes) return;
+    for (const mesh of this.dirtyMeshes) {
+      const pos = mesh.geometry.attributes.position;
+      pos.array.set(mesh.userData.orig);
+      pos.needsUpdate = true;
+      mesh.geometry.computeVertexNormals();
+    }
+    this.dirtyMeshes.clear();
+  }
+
   deckY(e, t) {
     // bridge deck profile (arched) for t in [t0,t1]
     if (!e.bridgeSpan) return null;
@@ -429,16 +475,19 @@ export class Roads {
       const x = railX(z) + k * 4.6 + 2.3;
       const y = this.terrain.height(x, z);
       const p = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.1, 300), pm);
+      p.userData.static = true;
       p.position.set(x, y + 0.5, z);
       p.castShadow = p.receiveShadow = true;
       this.group.add(p);
       // canopy
       const cnp = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.25, 160), new THREE.MeshStandardMaterial({ color: 0x5c6b74, roughness: 0.6, metalness: 0.4 }));
+      cnp.userData.static = true;
       cnp.position.set(x, y + 4.6, z);
       cnp.castShadow = true;
       this.group.add(cnp);
       for (let pz = -75; pz <= 75; pz += 15) {
         const col = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.6, 6), pm);
+        col.userData.static = true;
         col.position.set(x, y + 2.8, z + pz);
         this.group.add(col);
       }
