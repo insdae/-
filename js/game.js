@@ -11,7 +11,7 @@
     set(k, v) { try { localStorage.setItem('pg_' + k, JSON.stringify(v)); } catch (e) { /* нет хранилища */ } },
   };
   const S = Object.assign({ quality: 'auto', sound: true, music: true, autogas: false, cam: 0, sens: 1 }, store.get('settings', {}));
-  let best = store.get('best', 0);
+  const M = G.Meta;
   const paints = store.get('paints', {});
   const neons = store.get('neons', {});
   const saveSettings = () => store.set('settings', S);
@@ -19,10 +19,11 @@
   // ---------- Рендер ----------
   const canvas = $('c');
   let renderer;
-  try {
-    renderer = new T.WebGLRenderer({ canvas, antialias: !G.isTouch, powerPreference: 'high-performance', stencil: false });
-  } catch (e) {
-    $('load').textContent = 'Нужен браузер с поддержкой WebGL';
+  for (const opt of [{ antialias: !G.isTouch, powerPreference: 'high-performance' }, { antialias: false, powerPreference: 'default', failIfMajorPerformanceCaveat: false }]) {
+    try { renderer = new T.WebGLRenderer(Object.assign({ canvas, stencil: false }, opt)); break; } catch (e) { renderer = null; }
+  }
+  if (!renderer) {
+    $('load').innerHTML = '<div style="max-width:520px;padding:24px;text-align:center">Не получилось запустить 3D-графику.<br><small style="font:500 16px Exo 2,sans-serif;color:#c9b8ff">Открой игру в свежем Chrome или Safari, включи аппаратное ускорение в настройках браузера и обнови страницу.</small></div>';
     return;
   }
   renderer.setClearColor(0x000000, 1);
@@ -95,29 +96,47 @@
       gear: 1, rpm: 0.1, dead: false, deadT: 0, scrapeT: 0, slowT: 0, shake: 0, flash: 0, hurt: 0,
       exhFlash: 0, top: 0, speedMs: 200, rampSeen: null,
     });
-    stats = { near: 0, tight: 0, over: 0, oncT: 0, jumps: 0, rolls: 0, jumpOver: 0, threads: 0, slaloms: 0, maxCombo: 1, crashes: 0 };
+    stats = { near: 0, tight: 0, over: 0, oncT: 0, jumps: 0, rolls: 0, jumpOver: 0, threads: 0, slaloms: 0, maxCombo: 1, crashes: 0, hits: 0 };
     nmHist = []; lastNM = null;
     timeScale = 1;
   }
 
+  // характеристики с учётом улучшений
+  function carSpec(def) {
+    const u = M.ups(def.id);
+    return {
+      vmax: def.vmax * (1 + 0.025 * u[0]), t100: def.t100 / (1 + 0.06 * u[0]),
+      hand: def.hand * (1 + 0.05 * u[2]), nitro: def.nitro * (1 + 0.12 * u[1]), arm: 1 - 0.09 * u[3],
+    };
+  }
   function derive(def) {
-    const vmax = def.vmax / 3.6;
+    const sp = carSpec(def);
+    const vmax = sp.vmax / 3.6;
     gearTops = [];
     for (let i = 1; i <= 7; i++) gearTops.push(vmax * 1.03 * Math.pow(i / 7, 0.78));
-    return { def, vmax, acc: (27.78 / def.t100) * 1.12, hand: def.hand, nitroCap: def.nitro, L: def.L, W: def.W, ev: def.snd.type === 'ev' };
+    return { def, vmax, acc: (27.78 / sp.t100) * 1.12, hand: sp.hand, nitroCap: sp.nitro, arm: sp.arm, L: def.L, W: def.W, ev: def.snd.type === 'ev' };
   }
 
   // ---------- Выбор машины ----------
-  function selectCar(i) {
-    carIdx = (i + G.CARS.length) % G.CARS.length;
-    store.set('car', carIdx);
-    cars.forEach((c, k) => (c.root.visible = k === carIdx));
-    car = cars[carIdx];
+  let viewIdx = carIdx;
+  // в гараже машины идут от дешёвой к дорогой
+  const ORDER = G.CARS.map((d, i) => i).sort((a, b) => (G.PRICES[G.CARS[a].id] || 0) - (G.PRICES[G.CARS[b].id] || 0));
+  const stepCar = (d) => showCar(ORDER[(ORDER.indexOf(viewIdx) + d + ORDER.length) % ORDER.length]);
+  if (!M.owns(G.CARS[carIdx].id)) carIdx = 0;
+  function showCar(i) {
+    viewIdx = (i + G.CARS.length) % G.CARS.length;
+    cars.forEach((c, k) => (c.root.visible = k === viewIdx));
+    car = cars[viewIdx];
     CAR = derive(car.def);
     car.M.paint.color.set(paints[car.def.id] || car.def.color);
     setNeon(neons[car.def.id] != null ? neons[car.def.id] : 1);
     audio.setCar(car.def);
-    renderMenu();
+    if (page === 'garage') renderGarage();
+  }
+  function chooseCar(i) {
+    carIdx = i;
+    store.set('car', i);
+    showCar(i);
   }
   function setNeon(i) {
     const c = G.NEONS[i];
@@ -125,22 +144,118 @@
     if (c) car.under.material.uniforms.uColor.value.set(c);
   }
 
-  function renderMenu() {
-    const d = car.def;
+  // ---------- Экраны меню ----------
+  let page = 'home';
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const coinHtml = (n) => `<i class="coin"></i>${fmt(n)}`;
+  function showPage(name) {
+    if (page === 'garage' && name !== 'garage' && viewIdx !== carIdx) showCar(carIdx);
+    page = name;
+    ['home', 'garage', 'career', 'tasks'].forEach((n) => $('pg' + n[0].toUpperCase() + n.slice(1)).classList.toggle('hide', n !== name));
+    renderProfile();
+    if (name === 'home') renderHome();
+    if (name === 'garage') renderGarage();
+    if (name === 'career') renderCareer();
+    if (name === 'tasks') renderTasks();
+  }
+  function renderProfile() {
+    const p = M.p;
+    $('pLvl').textContent = p.lvl;
+    $('pXp').style.width = Math.round((p.xp / M.xpNeed(p.lvl)) * 100) + '%';
+    $('pMoney').textContent = fmt(p.money);
+  }
+  function nextStage() {
+    for (let i = 0; i < G.STAGES.length; i++) if (!(M.p.stars[i] > 0)) return i;
+    return G.STAGES.length - 1;
+  }
+  function renderHome() {
+    const st = M.starsTotal(), all = G.STAGES.length * 3;
+    const ns = nextStage();
+    $('mCareer').textContent = `${st}/${all} ★ · этап ${ns + 1}: ${G.STAGES[ns].name}`;
+    $('mEndless').textContent = 'трафик гуще с каждым км · рекорд ' + fmt(M.p.best.endless);
+    $('mTime').textContent = 'чекпоинты добавляют секунды · рекорд ' + fmt(M.p.best.time);
+    const n = M.readyCount();
+    $('taskBadge').textContent = n;
+    $('taskBadge').classList.toggle('hide', !n);
+    $('curCar').textContent = G.CARS[carIdx].name;
+  }
+  function renderGarage() {
+    const d = car.def, sp = carSpec(d), own = M.owns(d.id);
     $('cName').textContent = d.name;
-    $('cCls').textContent = d.cls + '  ·  ' + (carIdx + 1) + '/' + G.CARS.length;
+    const price = G.PRICES[d.id] || 0;
+    $('cCls').innerHTML = esc(d.cls + '  ·  ' + (ORDER.indexOf(viewIdx) + 1) + '/' + G.CARS.length) + (own ? '' : ` · <b style="color:var(--gold)">${coinHtml(price)}</b>`);
+    const bar = (b, v) => { const fb = G.clamp(b, 0.06, 1), fv = G.clamp(v, 0.06, 1); return `<u style="width:${Math.round(fb * 100)}%"></u><u style="width:${Math.max(0, Math.round((fv - fb) * 100))}%"></u>`; };
     const rows = [
-      ['Макс. скорость', d.vmax + ' км/ч', (d.vmax - 270) / 130],
-      ['Разгон 0–100', d.t100.toFixed(1).replace('.', ',') + ' с', (3.5 - d.t100) / 1.5],
-      ['Управление', Math.round(d.hand * 100), (d.hand - 0.7) / 0.6],
-      ['Нитро', Math.round(d.nitro * 100), (d.nitro - 0.7) / 0.75],
+      ['Макс. скорость', Math.round(sp.vmax) + ' км/ч', bar((d.vmax - 270) / 150, (sp.vmax - 270) / 150)],
+      ['Разгон 0–100', sp.t100.toFixed(1).replace('.', ',') + ' с', bar((3.6 - d.t100) / 1.8, (3.6 - sp.t100) / 1.8)],
+      ['Управление', Math.round(sp.hand * 100), bar((d.hand - 0.7) / 0.85, (sp.hand - 0.7) / 0.85)],
+      ['Нитро', Math.round(sp.nitro * 100), bar((d.nitro - 0.7) / 1.4, (sp.nitro - 0.7) / 1.4)],
     ];
-    $('stats').innerHTML = rows.map((r) => `<div class="st"><span>${r[0]}</span><b>${r[1]}</b><i><u style="width:${Math.round(G.clamp(r[2], 0.08, 1) * 100)}%"></u></i></div>`).join('');
+    $('stats').innerHTML = rows.map((r) => `<div class="st"><span>${r[0]}</span><b>${r[1]}</b><i>${r[2]}</i></div>`).join('');
+    const u = M.ups(d.id), money = M.p.money;
+    $('ups').innerHTML = G.UPS.map((up, k) => {
+      const lv = u[k], cost = G.upCost(d.id, lv);
+      const pips = Array.from({ length: G.UP_MAX }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('');
+      const btn = !cost ? '<button class="buy done" disabled>МАКС</button>'
+        : `<button class="buy" data-up="${k}" ${own && money >= cost ? '' : 'disabled'}>${coinHtml(cost)}</button>`;
+      return `<div class="up"><b>${up.name}</b><small>${up.hint}</small><div class="pips">${pips}</div>${btn}</div>`;
+    }).join('');
     const cur = paints[d.id] || d.color;
     $('paints').innerHTML = G.PAINTS.map((c, i) => `<button class="swatch${c === cur ? ' on' : ''}" style="--c:${c}" data-p="${c}" aria-label="Цвет ${i + 1}"></button>`).join('');
     const ni = neons[d.id] != null ? neons[d.id] : 1;
     $('neons').innerHTML = G.NEONS.map((c, i) => `<button class="swatch${c ? '' : ' off'}${i === ni ? ' on' : ''}" style="--c:${c || '#333'}" data-n="${i}" aria-label="${c ? 'Неон ' + i : 'Без неона'}"></button>`).join('');
-    $('mBest').textContent = fmt(best);
+    const act = $('carAct');
+    act.className = 'big';
+    act.disabled = false;
+    if (own && viewIdx === carIdx) { act.classList.add('ok'); act.textContent = '✓ НА НЕЙ И ПОЕДЕШЬ'; act.disabled = true; }
+    else if (own) act.textContent = 'ВЫБРАТЬ';
+    else {
+      act.classList.add('gold');
+      act.innerHTML = (money >= price ? 'КУПИТЬ ' : 'НУЖНО ') + coinHtml(price);
+      act.disabled = money < price;
+    }
+  }
+  function renderCareer() {
+    $('cStars').textContent = M.starsTotal() + '/' + G.STAGES.length * 3 + ' ★';
+    const ns = nextStage();
+    $('stages').innerHTML = G.STAGES.map((st, i) => {
+      const got = M.p.stars[i] || 0, lock = !M.unlocked(i);
+      const stars = [0, 1, 2].map((k) => `<span class="${k < got ? 'on' : ''}">★</span>`).join('');
+      return `<button class="stg${lock ? ' lock' : ''}${i === ns && !got ? ' next' : ''}" data-st="${i}"><em>ЭТАП ${i + 1}${lock ? ' · закрыт' : ''}</em><b>${esc(st.name)}</b><small>${esc(G.goalText(st.goal))}</small><span class="stars">${stars}</span></button>`;
+    }).join('');
+  }
+  function renderTasks() {
+    const daily = M.daily();
+    $('daily').innerHTML = daily.map((t, i) => {
+      const prog = t.id === 'dist' ? String(t.prog).replace('.', ',') : fmt(t.prog);
+      const btn = t.claimed ? '<button class="buy done" disabled>ПОЛУЧЕНО</button>'
+        : t.done ? `<button class="buy" data-d="${i}">ЗАБРАТЬ</button>` : `<button class="buy" disabled>${coinHtml(t.r)}</button>`;
+      return `<div class="task${t.claimed ? ' got' : ''}"><b>${esc(t.txt)}</b><small>${prog} / ${fmt(t.n)} · награда ${fmt(t.r)}</small><div class="bar"><i style="width:${Math.round(Math.min(1, t.prog / t.n) * 100)}%"></i></div>${btn}</div>`;
+    }).join('');
+    $('achs').innerHTML = M.achList().map((a) => {
+      const btn = a.claimed ? '<button class="buy done" disabled>ПОЛУЧЕНО</button>'
+        : a.done ? `<button class="buy" data-a="${a.id}">ЗАБРАТЬ</button>` : `<button class="buy" disabled>${coinHtml(a.r)}</button>`;
+      return `<div class="task${a.claimed ? ' got' : ''}"><b>${esc(a.name)}</b><small>${esc(a.txt)}</small>${btn}</div>`;
+    }).join('');
+  }
+  function openBrief(i) {
+    const st = G.STAGES[i];
+    briefIdx = i;
+    $('bZone').textContent = 'ЭТАП ' + (i + 1) + ' · ' + G.ZONE_RU[st.zone].toUpperCase();
+    $('bName').textContent = st.name;
+    $('bGoal').textContent = G.goalText(st.goal);
+    $('bStars').innerHTML = `<span>★ — выполни цель</span><b>${fmt(st.reward)}</b><span>★★ — набери очков</span><b>${fmt(st.stars[0])}</b><span>★★★ — набери очков</span><b>${fmt(st.stars[1])}</b>`;
+    const got = M.p.stars[i] || 0;
+    $('bInfo').textContent = 'Дистанция ' + (st.dist / 1000).toFixed(1).replace('.', ',') + ' км' + (st.ramps ? ' · много трамплинов' : '') + (st.dens > 1 ? ' · плотный трафик' : '') + (got ? ' · твой результат: ' + '★'.repeat(got) : '');
+    showOnly('brief');
+  }
+  let briefIdx = 0;
+  function openBonus() {
+    const b = M.bonusState();
+    if (!b) return false;
+    $('days').innerHTML = b.all.map((v, i) => `<div class="${i < b.streak ? 'past' : i === b.streak ? 'now' : ''}">ДЕНЬ ${i + 1}<b>${fmt(v)}</b></div>`).join('');
+    showOnly('bonus');
+    return true;
   }
 
   // ---------- Ввод ----------
@@ -156,8 +271,9 @@
     if (e.code === 'KeyC') cycleCam();
     if (e.code === 'KeyP' || e.code === 'Escape') { if (state === 'play' || state === 'countdown') pause(); else if (state === 'pause') resume(); }
     if (e.code === 'KeyM') { S.music = !S.music; audio.setMusic(S.music); saveSettings(); }
-    if (e.code === 'Enter' && state === 'menu' && !anyModal()) startRun();
-    if (state === 'menu' && !anyModal()) { if (e.code === 'ArrowLeft') selectCar(carIdx - 1); if (e.code === 'ArrowRight') selectCar(carIdx + 1); }
+    if (e.code === 'Enter' && state === 'menu' && !anyModal() && page === 'home') startRun('endless');
+    if (state === 'menu' && !anyModal() && page === 'garage') { if (e.code === 'ArrowLeft') stepCar(-1); if (e.code === 'ArrowRight') stepCar(1); }
+    if (e.code === 'Escape' && state === 'menu' && !anyModal() && page !== 'home') showPage('home');
   });
   addEventListener('keyup', (e) => { const k = KEYS[e.code]; if (k) kb[k] = 0; });
   addEventListener('blur', () => { for (const k in kb) kb[k] = 0; for (const k in tch) tch[k] = 0; });
@@ -235,10 +351,10 @@
     setTimeout(() => el.remove(), 1650);
   }
 
-  function zoneBanner(name) {
+  function zoneBanner(name, small) {
     const z = hud.zone;
     z.innerHTML = '';
-    const s = document.createElement('small'); s.textContent = 'ЗОНА';
+    const s = document.createElement('small'); s.textContent = small || 'ЗОНА';
     z.appendChild(s);
     z.appendChild(document.createTextNode(name));
     z.classList.remove('show'); void z.offsetWidth; z.classList.add('show');
@@ -364,6 +480,8 @@
   }
 
   function damage(d, label) {
+    d = Math.max(1, Math.round(d * CAR.arm));
+    stats.hits++;
     P.hp = Math.max(0, P.hp - d);
     P.hurt = 1;
     popup(label, null, 'bad', '−' + d + '%');
@@ -373,6 +491,8 @@
   function die() {
     P.dead = true;
     state = 'dying';
+    run.passed = false;
+    run.title = 'МАШИНА РАЗБИТА';
     P.deadT = 2.4;
     P.nitroOn = false;
     setTimeout(() => popup('МАШИНА РАЗБИТА', null, 'bad'), 400);
@@ -412,7 +532,7 @@
       comboLose();
       damage(Math.round((c.dir > 0 ? 7 : 14) + relV * 0.12), 'ЗАДЕЛ!');
     } else {
-      const dmg = Math.round(G.clamp((relV * 3.6) / 3.2, 18, 70));
+      const dmg = Math.round(G.clamp((relV * 3.6) / 4.5, 14, 45));
       if (c.dir > 0) {
         if (dz < 0) { P.v = Math.min(P.v, c.speed * 0.8); c.speed = Math.min(c.speed + relV * 0.5, 45); }
         else P.v += relV * 0.3;
@@ -483,7 +603,7 @@
     const ctrl = state === 'play' && !P.dead;
     const steerIn = ctrl ? inp.right - inp.left : 0;
     const gas = ctrl ? (S.autogas ? 1 : inp.gas) : 0;
-    const brake = ctrl ? inp.brake : (P.dead ? 0.35 : 0);
+    const brake = ctrl ? inp.brake : (P.dead || state === 'finish' ? 0.35 : 0);
 
     const wantN = ctrl && inp.nitro && P.nitro > 0.01 && P.v > 6;
     if (wantN && !P.nitroOn) { P.nitroOn = true; audio.nitroStart(); P.shake = Math.max(P.shake, 0.35); }
@@ -688,7 +808,7 @@
     car.flames.forEach((f) => { f.visible = P.nitroOn; f.scale.set(1, 1, flicker * (1 + sp * 0.6)); });
     car.flameMat.uniforms.uK.value = P.nitroOn ? 1 : 0;
     const brake = (inp.brake && state === 'play') || P.dead ? 1 : 0;
-    G.setCarGlows(car, brake, P.nitroOn ? 1 : 0, P.exhFlash);
+    G.setCarGlows(car, brake, P.nitroOn ? 1 : 0, P.exhFlash, state === 'menu' || state === 'over' ? 0.3 : 1);
     car.root.visible = !(P.invul > 0.05 && P.invul < 1.75 && Math.floor(G.U.uTime.value * 16) % 2 === 0 && state === 'play');
   }
 
@@ -781,39 +901,183 @@
     void t;
   }
 
-  // ---------- Основные переходы ----------
-  function showOnly(id) {
-    ['pause', 'over', 'settings', 'howto'].forEach((m) => $(m).classList.toggle('hide', m !== id));
-  }
-  const anyModal = () => ['pause', 'over', 'settings', 'howto'].some((m) => !$(m).classList.contains('hide'));
+  // ---------- Арка финиша / чекпоинта ----------
+  const arch = (() => {
+    const g = new T.Group();
+    const steel = G.bend(new T.MeshLambertMaterial({ color: 0x2c2f3c }));
+    g.add(new T.Mesh(G.mergeColored([
+      { g: G.box(0.9, 8.6, 0.9, -12.5, 4.3, 0), c: [1, 1, 1] },
+      { g: G.box(0.9, 8.6, 0.9, 12.5, 4.3, 0), c: [1, 1, 1] },
+    ]), steel));
+    const cv = document.createElement('canvas');
+    cv.width = 1024; cv.height = 128;
+    const tex = new T.CanvasTexture(cv);
+    const board = new T.Mesh(new T.PlaneGeometry(25.9, 3.24), G.bend(new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide })));
+    board.position.set(0, 7.3, 0);
+    g.add(board);
+    const cv2 = document.createElement('canvas');
+    cv2.width = 512; cv2.height = 48;
+    const x2 = cv2.getContext('2d');
+    for (let i = 0; i < 32; i++) for (let j = 0; j < 3; j++) { x2.fillStyle = (i + j) % 2 ? '#111' : '#f4f4f4'; x2.fillRect(i * 16, j * 16, 16, 16); }
+    const strip = new T.Mesh(new T.PlaneGeometry(21.6, 2.0), G.bend(new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv2), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })));
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.y = 0.05;
+    g.add(strip);
+    const gm = G.glowMat({ gain: 0.9 });
+    const gl = new T.InstancedMesh(new T.PlaneGeometry(1, 1), gm, 12);
+    for (let i = 0; i < 10; i++) G.setInst(gl, i, -11.6 + i * 2.58, 9.1, 0.3, 2.4, 2.4, 1, 0);
+    G.setInst(gl, 10, -12.5, 8.9, 0.6, 5, 5, 1, 0);
+    G.setInst(gl, 11, 12.5, 8.9, 0.6, 5, 5, 1, 0);
+    gl.renderOrder = 3;
+    g.add(gl);
+    g.traverse((o) => (o.frustumCulled = false));
+    g.visible = false;
+    scene.add(g);
+    return {
+      g, set(z, label, col) {
+        const x = cv.getContext('2d');
+        x.fillStyle = '#0b0716'; x.fillRect(0, 0, 1024, 128);
+        for (let i = 0; i < 64; i++) for (let j = 0; j < 2; j++) {
+          x.fillStyle = (i + j) % 2 ? '#111' : '#eee';
+          x.fillRect(i * 16, j * 9, 16, 9); x.fillRect(i * 16, 110 + j * 9, 16, 9);
+        }
+        x.font = 'italic 78px "Russo One", "Arial Black", Arial, sans-serif';
+        x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.shadowColor = col; x.shadowBlur = 24; x.fillStyle = col;
+        x.fillText(label, 512, 66);
+        x.shadowBlur = 0; x.fillStyle = '#fff'; x.globalAlpha = 0.35; x.fillText(label, 512, 66); x.globalAlpha = 1;
+        tex.needsUpdate = true;
+        gm.uniforms.uColor.value.set(col);
+        g.position.set(0, 0, z);
+        g.visible = true;
+      },
+    };
+  })();
 
-  function toMenu() {
+  // ---------- Монеты и канистры нитро на дороге ----------
+  const coinGeo = new T.CylinderGeometry(0.62, 0.62, 0.16, 22);
+  coinGeo.rotateX(Math.PI / 2);
+  const coinI = new G.DynInst(coinGeo, G.bend(new T.MeshPhongMaterial({ color: 0xffd040, emissive: 0xc88400, specular: 0xffffff, shininess: 60 })), 140);
+  const canI = new G.DynInst(new T.CylinderGeometry(0.42, 0.42, 1.25, 16), G.bend(new T.MeshPhongMaterial({ color: 0x3aa0ff, emissive: 0x0a3a90, specular: 0xffffff, shininess: 90 })), 16);
+  const pickGlow = new G.DynInst(new T.PlaneGeometry(1, 1), G.glowMat({ gain: 0.6 }), 160, 3);
+  [coinI, canI, pickGlow].forEach((d) => scene.add(d.mesh));
+  coinI.mesh.material.envMap = env.cube; coinI.mesh.material.reflectivity = 0.6;
+  const picks = [];
+  let coinStreak = 0, coinStreakT = 0;
+  function clearPicks() { picks.length = 0; run.pz = -160; }
+  function spawnPicks() {
+    while (run.pz > P.z - 560) {
+      const z0 = run.pz, r = Math.random();
+      const lane = G.rndi(1, 5);
+      let lane2 = G.clamp(lane + (Math.random() < 0.5 ? -1 : 1), 1, 5);
+      if (lane2 === lane) lane2 = lane === 5 ? 4 : lane + 1;
+      if (r < 0.5) for (let i = 0; i < 6; i++) picks.push({ x: G.laneX(lane), z: z0 - i * 7, k: 0 });
+      else if (r < 0.85) for (let i = 0; i < 8; i++) { const k = G.smooth(2, 5, i); picks.push({ x: G.lerp(G.laneX(lane), G.laneX(lane2), k), z: z0 - i * 7, k: 0 }); }
+      else for (let i = 0; i < 7; i++) picks.push({ x: G.laneX(lane) + Math.sin((i / 6) * Math.PI * 2) * 2.2, z: z0 - i * 7, k: 0 });
+      if (Math.random() < 0.28) picks.push({ x: G.laneX(lane2), z: z0 - 70, k: 1 });
+      run.pz -= G.rnd(230, 380);
+    }
+  }
+  function updatePicks(dt, zPrev) {
+    if (state === 'play' || state === 'countdown') spawnPicks();
+    coinStreakT -= dt;
+    if (coinStreakT <= 0) coinStreak = 0;
+    for (let i = picks.length - 1; i >= 0; i--) {
+      const c = picks[i];
+      if (c.z > P.z + 15) { picks.splice(i, 1); continue; }
+      if (state === 'play' && !P.dead && c.z <= zPrev + 1.6 && c.z >= P.z - 1.6 && Math.abs(c.x - P.x) < (c.k ? 1.8 : 1.6) && P.y < 2.2) {
+        picks.splice(i, 1);
+        if (c.k) {
+          P.nitro = Math.min(1, P.nitro + 0.4);
+          popup('НИТРО +40%', null, 'air');
+          audio.pickup();
+          for (let j = 0; j < 30; j++) sparks.emit(c.x, 1.1, c.z, G.rnd(-3, 3), G.rnd(0, 4), -P.v * 0.6 + G.rnd(-2, 2), G.rnd(0.3, 0.6), G.rnd(0.1, 0.2), 0.3, 0.7, 1, 4, 1.4);
+        } else {
+          run.coins++;
+          P.score += 25 * P.combo;
+          coinStreak++; coinStreakT = 0.6;
+          audio.coin(coinStreak);
+          for (let j = 0; j < 8; j++) sparks.emit(c.x, 1.1, c.z, G.rnd(-2, 2), G.rnd(0, 3), -P.v * 0.7 + G.rnd(-1, 1), G.rnd(0.2, 0.4), G.rnd(0.08, 0.16), 1, 0.8, 0.2, 4, 1.4);
+        }
+      }
+    }
+  }
+  function drawPicks() {
+    const t = G.U.uTime.value;
+    coinI.begin(); canI.begin(); pickGlow.begin();
+    for (const c of picks) {
+      if (c.z < P.z - 620) continue;
+      const y = 1.05 + Math.sin(t * 3 + c.z * 0.3) * 0.12;
+      if (c.k) {
+        canI.add(c.x, y + 0.1, c.z, 1, 1, 1, t * 2, 1, 1, 1);
+        pickGlow.add(c.x, y, c.z, 3.4, 3.4, 1, 0, 0.25, 0.6, 1.4);
+      } else {
+        coinI.add(c.x, y, c.z, 1, 1, 1, t * 4 + c.z * 0.15, 1, 1, 1);
+        pickGlow.add(c.x, y, c.z, 2.2, 2.2, 1, 0, 1.0, 0.62, 0.12);
+      }
+    }
+    coinI.end(); canI.end(); pickGlow.end();
+  }
+
+  // ---------- Основные переходы ----------
+  const MODALS = ['pause', 'over', 'settings', 'howto', 'brief', 'bonus'];
+  function showOnly(id) {
+    MODALS.forEach((m) => $(m).classList.toggle('hide', m !== id));
+  }
+  const anyModal = () => MODALS.some((m) => !$(m).classList.contains('hide'));
+  let bonusShown = false;
+
+  function toMenu(pg) {
     state = 'menu';
     seed = (Math.random() * 1e9) | 0;
     resetPlayer();
     world.reset(seed);
     traffic.reset(P, true);
     sparks.clear(); smoke.clear();
+    clearPicks();
+    arch.g.visible = false;
+    if (viewIdx !== carIdx) showCar(carIdx);
+    CAR = derive(car.def);
     $('menu').classList.remove('hide');
     $('rotate').classList.add('hide');
     $('hud').classList.add('hide');
     touchEl.classList.add('hide');
     $('count').innerHTML = '';
     showOnly(null);
-    renderMenu();
+    showPage(pg || 'home');
     audio.duck(0.3);
+    if (!bonusShown) { bonusShown = true; openBonus(); }
   }
 
-  function startRun(fresh) {
+  const run = { mode: 'endless', stage: -1, st: null, t: 0, left: 0, cpZ: 0, cpK: 0, coins: 0, passed: false, title: '', pz: -160, lastSec: 99 };
+  function startRun(mode, stage) {
     audio.init();
-    if (fresh) { seed = (Math.random() * 1e9) | 0; resetPlayer(); world.reset(seed); }
-    else resetPlayer();
+    if (mode) { run.mode = mode; run.stage = stage == null ? -1 : stage; }
+    run.st = run.mode === 'career' ? G.STAGES[run.stage] : null;
+    const fromMenu = state === 'menu';
+    if (viewIdx !== carIdx) showCar(carIdx);
+    CAR = derive(car.def);
+    seed = (Math.random() * 1e9) | 0;
+    resetPlayer();
+    world.reset(seed, run.st ? run.st.zone : 'city');
+    traffic.rampMul = run.st && run.st.ramps ? 0.38 : 1;
     traffic.reset(P, false);
+    if (run.st && run.st.ramps) traffic.rampCd = 250;
     sparks.clear(); smoke.clear();
+    clearPicks();
+    Object.assign(run, { t: 0, coins: 0, passed: false, title: '', cpK: 0, lastSec: 99 });
+    arch.g.visible = false;
+    if (run.mode === 'time') { run.left = 45; run.cpZ = -1500; arch.set(run.cpZ, 'ЧЕКПОИНТ', '#2de2ff'); }
+    else if (run.st) { run.left = run.st.goal.t === 'time' ? run.st.goal.n : 0; arch.set(-run.st.dist, 'ФИНИШ', '#3dff9a'); }
+    const timed = run.mode === 'time' || (run.st && run.st.goal.t === 'time');
+    $('hud').classList.toggle('timed', !!timed);
+    setShow($('timer'), !!timed);
+    setShow($('prog'), run.mode !== 'endless');
+    setShow($('goal'), !!(run.st && run.st.goal.t !== 'finish' && run.st.goal.t !== 'time'));
     state = 'countdown';
     cdT = 3.4; cdShown = 0;
     camera.userData.from = camera.position.clone();
-    camBlend = fresh ? 1 : 0;
+    camBlend = fromMenu ? 0 : 1;
     camZoff = CAMS[S.cam].d + 4;
     camPos.copy(camera.position);
     $('menu').classList.add('hide');
@@ -826,7 +1090,8 @@
     showOnly(null);
     lastTxt = {};
     cacheRectsSoon();
-    setText(hud.best, 'best', 'РЕКОРД ' + fmt(best));
+    const bestNow = run.mode === 'career' ? 0 : M.p.best[run.mode] || 0;
+    setText(hud.best, 'best', run.st ? 'ЭТАП ' + (run.stage + 1) + ' · ' + run.st.name.toUpperCase() : 'РЕКОРД ' + fmt(bestNow));
     audio.duck(0.22);
   }
   const cacheRectsSoon = () => requestAnimationFrame(() => requestAnimationFrame(cacheRects));
@@ -843,17 +1108,79 @@
       $('count').innerHTML = '<span class="go">ВПЕРЁД!</span>';
       audio.beep(true);
       state = 'play';
-      zoneBanner(G.ZINFO[world.zone].name);
+      if (run.st) { zoneBanner(run.st.name.toUpperCase(), 'ЭТАП ' + (run.stage + 1)); popup(G.goalText(run.st.goal), null, 'info'); }
+      else if (run.mode === 'time') zoneBanner('НА ВРЕМЯ', 'РЕЖИМ');
+      else zoneBanner(G.ZINFO[world.zone].name);
       const gas = S.autogas || inp.gas;
       if (gas) { P.v = 9; P.nitro = Math.min(1, P.nitro + 0.25); addPts(500, 'ИДЕАЛЬНЫЙ СТАРТ!', 'hot'); P.shake = 0.4; }
       setTimeout(() => { if (state !== 'countdown') $('count').innerHTML = ''; }, 900);
     }
   }
 
+  // цель этапа, время, чекпоинты
+  function modeLogic(dt) {
+    run.t += dt;
+    const timed = run.mode === 'time' || (run.st && run.st.goal.t === 'time');
+    if (timed) {
+      run.left -= dt;
+      const sec = Math.ceil(run.left);
+      if (sec !== run.lastSec) { run.lastSec = sec; if (sec <= 10 && sec > 0) audio.alarm(); }
+    }
+    if (run.mode === 'time') {
+      if (P.z <= run.cpZ) {
+        const add = Math.max(12, 22 - run.cpK * 2);
+        run.left += add; run.cpK++;
+        popup('ЧЕКПОИНТ', null, 'mega', '+' + add + ' с');
+        addPts(500 * run.cpK, null);
+        audio.bonus();
+        run.cpZ -= 1500;
+        arch.set(run.cpZ, 'ЧЕКПОИНТ', '#2de2ff');
+      }
+      if (run.left <= 0) { run.left = 0; endRun(false, 'ВРЕМЯ ВЫШЛО'); }
+      return;
+    }
+    if (!run.st) return;
+    const g = run.st.goal;
+    if (g.t === 'time' && run.left <= 0) { run.left = 0; endRun(false, 'ВРЕМЯ ВЫШЛО'); return; }
+    if (g.t === 'clean' && stats.hits > 0) { endRun(false, 'БЫЛ УДАР'); return; }
+    if (P.dist >= run.st.dist) {
+      const ok = G.goalState(g, goalStats()).ok;
+      endRun(ok, ok ? 'ФИНИШ!' : 'ЦЕЛЬ НЕ ВЫПОЛНЕНА');
+    }
+  }
+  const goalStats = () => Object.assign({}, stats, { top: P.top });
+
+  function endRun(ok, title) {
+    if (state !== 'play') return;
+    run.passed = ok;
+    run.title = title;
+    state = 'finish';
+    P.deadT = ok ? 2.6 : 2.0;
+    P.nitroOn = false;
+    const sp = document.createElement('span');
+    sp.className = (ok ? 'go' : 'bad') + (title.length > 8 ? ' msg' : '');
+    sp.textContent = title;
+    $('count').innerHTML = '';
+    $('count').appendChild(sp);
+    if (ok) {
+      audio.bonus();
+      for (let i = 0; i < 160; i++) {
+        const hue = Math.random();
+        sparks.emit(P.x + G.rnd(-10, 10), G.rnd(4, 9), P.z - G.rnd(5, 25), G.rnd(-4, 4), G.rnd(-1, 4), -P.v * 0.5, G.rnd(0.8, 1.6), G.rnd(0.12, 0.24),
+          hue < 0.33 ? 1 : 0.3, hue > 0.33 && hue < 0.66 ? 1 : 0.4, hue > 0.66 ? 1 : 0.5, 9, 1.2);
+      }
+      vibrate([40, 40, 80]);
+    } else { audio.beep(false); vibrate(120); }
+    audio.duck(0.1);
+  }
+
   function pause() {
     if (state !== 'play' && state !== 'countdown') return;
     P.prevState = state;
     state = 'pause';
+    const pg = $('pGoal');
+    pg.classList.toggle('hide', !run.st);
+    if (run.st) pg.textContent = 'Этап ' + (run.stage + 1) + ' · цель: ' + G.goalText(run.st.goal).toLowerCase();
     showOnly('pause');
     audio.engine(false, 0, 0, 0, false, false, 0);
   }
@@ -866,21 +1193,39 @@
 
   function showResults() {
     state = 'over';
-    const rec = P.score > best;
-    if (rec) { best = Math.floor(P.score); store.set('best', best); }
-    $('oTitle').textContent = 'ЗАЕЗД ОКОНЧЕН';
+    const res = M.finishRun({ mode: run.mode, stage: run.stage, passed: !!run.passed, score: P.score, dist: P.dist, coins: run.coins, top: P.top, stats });
+    const km = (P.dist / 1000).toFixed(2).replace('.', ',');
+    let title = run.title || 'ЗАЕЗД ОКОНЧЕН', sub = km + ' км · макс. ' + Math.round(P.top) + ' км/ч';
+    if (run.mode === 'career') {
+      title = run.passed ? 'ЭТАП ПРОЙДЕН!' : 'ЭТАП НЕ ПРОЙДЕН';
+      sub = 'Этап ' + (run.stage + 1) + ' · ' + run.st.name + (run.passed ? '' : ' — ' + (run.title || '').toLowerCase());
+    } else if (run.mode === 'time') sub = 'Чекпоинтов: ' + run.cpK + ' · ' + sub;
+    $('oTitle').textContent = title;
+    $('oSub').textContent = sub;
+    $('oStars').innerHTML = run.mode === 'career' && run.passed ? [0, 1, 2].map((k) => `<span class="${k < res.stars ? 'on' : ''}">★</span>`).join('') : '';
     $('oScore').textContent = fmt(P.score);
-    $('oRec').classList.toggle('hide', !rec);
+    $('oRec').classList.toggle('hide', !res.record);
+    $('oEarn').innerHTML = res.lines.map((l) => `<div><span>${esc(l[0])}</span><b>+${fmt(l[1])}</b></div>`).join('')
+      + res.lvlUps.map((u) => `<div><span>Бонус за уровень ${u.lvl}</span><b>+${fmt(u.bonus)}</b></div>`).join('')
+      + `<div class="tot"><span>Итого</span><b>${coinHtml(res.money)}</b></div>`;
+    const p = M.p;
+    $('oLvl').innerHTML = res.lvlUps.map((u) => `<div class="lvup">НОВЫЙ УРОВЕНЬ ${u.lvl}!</div>`).join('')
+      + `<div>Уровень ${p.lvl} · +${fmt(res.xp)} опыта</div><div class="xp"><i style="width:${Math.round((p.xp / M.xpNeed(p.lvl)) * 100)}%"></i></div>`;
+    $('oTasks').innerHTML = res.tasks.map((t) => `<div>✓ Задание выполнено: ${esc(t)}</div>`).join('');
     const rows = [
-      ['Дистанция', (P.dist / 1000).toFixed(2).replace('.', ',') + ' км'], ['Макс. скорость', Math.round(P.top) + ' км/ч'],
+      ['Дистанция', km + ' км'], ['Макс. скорость', Math.round(P.top) + ' км/ч'], ['Монеты', run.coins],
       ['Близкие проезды', stats.near], ['Впритык', stats.tight], ['Обгоны', stats.over], ['Встречка', stats.oncT.toFixed(1).replace('.', ',') + ' с'],
       ['Прыжки', stats.jumps], ['Бочки', stats.rolls], ['Сквозь щель', stats.threads], ['Слаломы', stats.slaloms],
       ['Макс. комбо', '×' + stats.maxCombo], ['Аварии', stats.crashes],
     ];
     $('oStats').innerHTML = rows.map((r) => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+    const hasNext = run.mode === 'career' && run.passed && run.stage < G.STAGES.length - 1;
+    $('oNext').classList.toggle('hide', !hasNext);
+    $('oAgain').classList.toggle('primary', !hasNext);
     showOnly('over');
     touchEl.classList.add('hide');
     $('hud').classList.add('hide');
+    $('count').innerHTML = '';
     audio.duck(0.3);
   }
 
@@ -890,12 +1235,14 @@
     if (P.slowT > 0) { P.slowT -= dtR; ts = 0.3; }
     else if (P.air && P.y > 2.5) ts = 0.62;
     if (state === 'dying') ts = 0.5;
+    if (state === 'finish') ts = run.passed ? 0.55 : 0.8;
     timeScale = G.damp(timeScale, ts, P.slowT > 0 ? 25 : 3.5, dtR);
     const dt = dtR * timeScale;
     if (state === 'countdown') countdown(dtR);
     const n = Math.min(8, Math.max(1, Math.ceil(dt / (1 / 120))));
     const h = dt / n;
-    const density = 13 + Math.min(17, P.dist / 650);
+    const density = (13 + Math.min(17, P.dist / 650)) * ((run.st && run.st.dens) || 1);
+    const zPrev = P.z;
     for (let i = 0; i < n; i++) {
       stepPlayer(h);
       traffic.update(h, P, 'play', state === 'countdown' ? 0 : density);
@@ -903,8 +1250,10 @@
     }
     updateGear(dt);
     scoring(dt);
+    updatePicks(dt, zPrev);
+    if (state === 'play') modeLogic(dt);
     effects(dt);
-    if (state === 'dying') { P.deadT -= dtR; if (P.deadT <= 0) showResults(); }
+    if (state === 'dying' || state === 'finish') { P.deadT -= dtR; if (P.deadT <= 0) showResults(); }
     return dt;
   }
 
@@ -916,8 +1265,28 @@
     hud.comboBar.style.width = (P.combo > 1 ? G.clamp(P.comboT / 5, 0, 1) * 100 : 0) + '%';
     hud.hp.firstElementChild.style.width = P.hp + '%';
     hud.hp.classList.toggle('low', P.hp < 35);
-    setText(hud.dist, 'dist', (P.dist / 1000).toFixed(1).replace('.', ',') + ' км');
-    if (P.score > best && best > 0) setText(hud.best, 'best', 'НОВЫЙ РЕКОРД!');
+    const km = (v) => (v / 1000).toFixed(1).replace('.', ',');
+    setText(hud.dist, 'dist', run.st ? km(Math.min(P.dist, run.st.dist)) + ' / ' + km(run.st.dist) + ' км' : km(P.dist) + ' км');
+    setText($('coinsN'), 'coins', String(run.coins));
+    if (run.mode !== 'career') {
+      const b = M.p.best[run.mode] || 0;
+      if (P.score > b && b > 0) setText(hud.best, 'best', 'НОВЫЙ РЕКОРД!');
+    }
+    if (run.mode !== 'endless') {
+      const k = run.st ? P.dist / run.st.dist : 1 - (P.z - run.cpZ) / 1500;
+      $('prog').firstElementChild.style.width = (G.clamp(k, 0, 1) * 100).toFixed(1) + '%';
+    }
+    if (run.st && run.st.goal.t !== 'finish' && run.st.goal.t !== 'time') {
+      const gs = G.goalState(run.st.goal, goalStats());
+      setText($('goalT'), 'goal', (gs.ok ? '✓ ' : 'ЦЕЛЬ: ') + gs.txt);
+      $('goal').classList.toggle('ok', gs.ok);
+      $('goal').querySelector('.gbar i').style.width = (G.clamp(gs.k || 0, 0, 1) * 100).toFixed(0) + '%';
+    }
+    if (run.mode === 'time' || (run.st && run.st.goal.t === 'time')) {
+      const sec = Math.max(0, Math.ceil(run.left));
+      setText($('timer'), 'timer', Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'));
+      $('timer').classList.toggle('low', run.left < 10);
+    }
     setShow(hud.onc, P.oncT > 0.25);
     if (P.oncT > 0.25) setText(hud.onc, 'onc', 'ВСТРЕЧКА +' + fmt(P.oncPts));
     setShow(hud.air, P.air && P.airT > 0.15);
@@ -931,7 +1300,7 @@
   // ---------- Рендер ----------
   const pp = { bloom: 1, blur: 0, ca: 0, vig: 0.4, flash: new T.Vector3(), tint: new T.Vector3() };
   function render(dtR) {
-    const play = state === 'play' || state === 'countdown' || state === 'dying' || state === 'pause';
+    const play = state === 'play' || state === 'countdown' || state === 'dying' || state === 'finish' || state === 'pause';
     const sp = play ? P.v / CAR.vmax : 0;
     const kmh = P.v * 3.6;
     P.flash = Math.max(0, (P.flash || 0) - dtR * 2.5);
@@ -999,7 +1368,7 @@
     G.U.uTime.value += dtR;
     readInput();
     let dt = dtR;
-    if (state === 'play' || state === 'countdown' || state === 'dying') dt = updateGame(dtR);
+    if (state === 'play' || state === 'countdown' || state === 'dying' || state === 'finish') dt = updateGame(dtR);
     else if (state === 'menu') { traffic.update(dtR, P, 'menu', 12); updateGear(dtR); }
     else if (state === 'over') { traffic.update(dtR, P, 'play', 0); P.v = G.damp(P.v, 0, 2, dtR); }
     updateCarVisual(dt);
@@ -1007,13 +1376,14 @@
     world.update(dtR, camera.position, P.z, state === 'play' ? 'play' : 'other');
     G.U.uCam.value.copy(camera.position);
     traffic.visuals(G.U.uTime.value, P);
+    drawPicks();
     sparks.update(dt); smoke.update(dt);
     const pxs = (renderer.getPixelRatio() * innerHeight) / (2 * Math.tan((camera.fov * Math.PI) / 360));
     sparks.mat.uniforms.uScale.value = pxs; smoke.mat.uniforms.uScale.value = pxs;
     const lk = state === 'play' ? G.clamp((P.v * 3.6 - 170) / 200, 0, 1) * 0.8 + (P.nitroOn ? 0.5 : 0) : 0;
     lines.update(dt, camera.position, P.v, Math.min(1, lk), P.nitroOn ? 1 : 0);
     updateHUD(dtR);
-    const playing = state === 'play' || state === 'countdown' || state === 'dying' || state === 'menu';
+    const playing = state === 'play' || state === 'countdown' || state === 'dying' || state === 'finish' || state === 'menu';
     audio.engine(playing, P.rpm, P.thr || 0, P.v / CAR.vmax, P.nitroOn, P.scrapeT > 0 && P.v > 5, inp.brake && P.v > 22 && state === 'play' ? 1 : 0);
     render(dtR);
     perf(dtR);
@@ -1021,19 +1391,67 @@
   }
 
   // ---------- Кнопки ----------
-  $('prev').onclick = () => { audio.init(); selectCar(carIdx - 1); };
-  $('next').onclick = () => { audio.init(); selectCar(carIdx + 1); };
+  const click = (fn) => (e) => { audio.init(); fn(e); };
+  $('prev').onclick = click(() => stepCar(-1));
+  $('next').onclick = click(() => stepCar(1));
   $('paints').onclick = (e) => {
     const b = e.target.closest('[data-p]'); if (!b) return;
     paints[car.def.id] = b.dataset.p; store.set('paints', paints);
-    car.M.paint.color.set(b.dataset.p); renderMenu();
+    car.M.paint.color.set(b.dataset.p); renderGarage();
   };
   $('neons').onclick = (e) => {
     const b = e.target.closest('[data-n]'); if (!b) return;
     neons[car.def.id] = +b.dataset.n; store.set('neons', neons);
-    setNeon(+b.dataset.n); renderMenu();
+    setNeon(+b.dataset.n); renderGarage();
   };
-  $('go').onclick = () => startRun(false);
+  $('ups').onclick = click((e) => {
+    const b = e.target.closest('[data-up]'); if (!b) return;
+    if (M.buyUp(car.def.id, +b.dataset.up)) {
+      CAR = derive(car.def);
+      audio.bonus(); vibrate(20);
+      toast(G.UPS[+b.dataset.up].name + ': уровень ' + M.ups(car.def.id)[+b.dataset.up]);
+      renderProfile(); renderGarage();
+    }
+  });
+  $('carAct').onclick = click(() => {
+    const id = car.def.id;
+    if (M.owns(id)) { chooseCar(viewIdx); renderGarage(); renderHome(); return; }
+    if (M.buyCar(id)) {
+      chooseCar(viewIdx);
+      audio.bonus(); vibrate([30, 30, 60]);
+      toast(car.def.name + ' теперь в твоём гараже!');
+      renderProfile(); renderGarage();
+    }
+  });
+  document.querySelectorAll('#menu .mode').forEach((b) => {
+    b.onclick = click(() => { const m = b.dataset.mode; if (m === 'career') showPage('career'); else startRun(m); });
+  });
+  document.querySelectorAll('#menu [data-go]').forEach((b) => { b.onclick = click(() => showPage(b.dataset.go)); });
+  document.querySelectorAll('#menu .back').forEach((b) => { b.onclick = click(() => showPage('home')); });
+  $('stages').onclick = click((e) => {
+    const b = e.target.closest('[data-st]'); if (!b) return;
+    const i = +b.dataset.st;
+    if (!M.unlocked(i)) { toast('Сначала пройди этап ' + i); return; }
+    openBrief(i);
+  });
+  $('daily').onclick = click((e) => {
+    const b = e.target.closest('[data-d]'); if (!b) return;
+    const v = M.claimDaily(+b.dataset.d);
+    if (v) { audio.bonus(); toast('+' + fmt(v) + ' кредитов'); renderProfile(); renderTasks(); }
+  });
+  $('achs').onclick = click((e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const v = M.claimAch(b.dataset.a);
+    if (v) { audio.bonus(); toast('+' + fmt(v) + ' кредитов'); renderProfile(); renderTasks(); }
+  });
+  $('bStart').onclick = click(() => startRun('career', briefIdx));
+  $('bBack').onclick = () => showOnly(null);
+  $('bonusGet').onclick = click(() => {
+    const v = M.claimBonus();
+    showOnly(null);
+    if (v) { audio.bonus(); toast('Ежедневный бонус: +' + fmt(v)); }
+    renderProfile(); renderHome();
+  });
   $('bHow').onclick = () => showOnly('howto');
   $('hClose').onclick = () => showOnly(state === 'pause' ? 'pause' : null);
   $('bFull').onclick = () => {
@@ -1048,11 +1466,12 @@
   $('bPause').onclick = () => pause();
   $('bCam').onclick = () => cycleCam();
   $('pCont').onclick = () => resume();
-  $('pRestart').onclick = () => startRun(true);
-  $('pGarage').onclick = () => toMenu();
+  $('pRestart').onclick = () => startRun();
+  $('pMenu').onclick = () => toMenu(run.mode === 'career' ? 'career' : 'home');
   $('pSet').onclick = () => { openSettings(); };
-  $('oAgain').onclick = () => startRun(true);
-  $('oGarage').onclick = () => toMenu();
+  $('oAgain').onclick = () => startRun();
+  $('oNext').onclick = () => { toMenu('career'); openBrief(run.stage + 1); };
+  $('oMenu').onclick = () => toMenu(run.mode === 'career' ? 'career' : 'home');
   $('bSet').onclick = () => openSettings();
   let settingsBack = null;
   function openSettings() {
@@ -1086,10 +1505,10 @@
 
   // ---------- Старт ----------
   document.body.classList.toggle('touch', G.isTouch);
-  selectCar(carIdx);
+  showCar(carIdx);
   resize();
   toMenu();
-  G.debug = { P, S, get state() { return state; }, startRun, toMenu, traffic, world, camera, renderer, inp, kb, setQuality: applyQuality };
+  G.debug = { P, S, get state() { return state; }, get page() { return page; }, startRun, toMenu, showPage, endRun, run, picks, M, traffic, world, camera, renderer, inp, kb, setQuality: applyQuality };
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { lastTxt = {}; });
   requestAnimationFrame(frame);
 })();

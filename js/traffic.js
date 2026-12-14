@@ -120,7 +120,7 @@
         else z = P.z - G.rnd(300, 560);
         let ramp = false;
         if (!menu && this.rampCd <= 0) { ramp = true; }
-        if (this.spawn(P, z, menu, ramp) && ramp && this.active[this.active.length - 1].type === 'ramp') this.rampCd = G.rnd(650, 1100);
+        if (this.spawn(P, z, menu, ramp) && ramp && this.active[this.active.length - 1].type === 'ramp') this.rampCd = G.rnd(650, 1100) * (this.rampMul || 1);
       }
       this.rampCd -= P.v * dt;
 

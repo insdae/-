@@ -232,10 +232,11 @@
   };
 
   // brake 0..1, nitro 0..1, exh (вспышка выхлопа) 0..1
-  G.setCarGlows = function (car, brake, nitro, exh) {
+  G.setCarGlows = function (car, brake, nitro, exh, head = 1) {
     const m = car.glows;
     car.gl.forEach((g, i) => {
       let s = g.s, k = 1;
+      if (g.k === 'head') { k = head; s = g.s * (0.55 + 0.45 * head); }
       if (g.k === 'tail') { k = 0.75 + brake * 0.9; s = g.s * (1 + brake * 0.6); }
       if (g.k === 'exh') { s = Math.max(exh * 1.6, nitro * 1.1); k = 1; }
       G.setInst(m, i, g.x, g.y, g.z, s, s, 1, 0);

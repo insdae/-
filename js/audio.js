@@ -171,6 +171,25 @@
       [523, 659, 784, 1046].forEach((f, i) => this.tone(t + i * 0.06, f, 0.25, 'square', 0.07));
     }
 
+    coin(k) {
+      if (!this.ctx) return;
+      const t = this.ctx.currentTime, f = 988 * Math.pow(1.0595, Math.min(k || 0, 12));
+      this.tone(t, f, 0.08, 'square', 0.05);
+      this.tone(t + 0.05, f * 1.335, 0.16, 'square', 0.05);
+    }
+
+    pickup() {
+      if (!this.ctx) return;
+      const t = this.ctx.currentTime;
+      this.tone(t, 330, 0.35, 'sawtooth', 0.08, 1320);
+      this.tone(t + 0.04, 660, 0.3, 'triangle', 0.08, 1760);
+    }
+
+    alarm() {
+      if (!this.ctx) return;
+      this.tone(this.ctx.currentTime, 880, 0.12, 'square', 0.07);
+    }
+
     crash(power) {
       if (!this.ctx) return;
       const t = this.ctx.currentTime;

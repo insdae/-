@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Полный газ</title>
-<meta name="claude:search" content="Аркадная 3D-гонка по ночному неоновому городу: выбираешь суперкар, разгоняешься до 400 км/ч, обходишь трафик впритык, едешь по встречке, прыгаешь с рамп и крутишь бочки ради очков и комбо до x10. Набережная с пальмами и колесом обозрения, мост, тоннель, неон, нитро, сенсорное управление для телефона. Похоже на жанр traffic racer / endless highway racing.">
+<meta name="claude:search" content="Аркадная 3D-гонка по ночному неоновому городу: карьера из 15 этапов со звёздами, режим на время с чекпоинтами и бесконечный заезд. Зарабатываешь кредиты, покупаешь и прокачиваешь суперкары, обходишь трафик впритык, едешь по встречке, прыгаешь с рамп, собираешь монеты и выполняешь задания дня. Неон, нитро, сенсорное управление для телефона. Жанр traffic racer / highway racing.">
 <meta name="theme-color" content="#0b0716">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,64 +21,120 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .disp{font-family:"Russo One","Exo 2",sans-serif;font-weight:400}
 
-/* ---------- Меню / гараж ---------- */
-#menu{position:fixed;z-index:20;top:0;bottom:0;left:0;width:min(400px,46vw);padding:calc(18px + var(--sa-t)) 22px calc(16px + var(--sa-b)) calc(22px + var(--sa-l));
-  background:linear-gradient(90deg,rgba(9,5,20,.94) 0%,rgba(9,5,20,.82) 70%,rgba(9,5,20,0) 100%);display:flex;flex-direction:column;gap:12px;overflow-y:auto;touch-action:pan-y}
-#menu h1{margin:0;font-size:clamp(34px,5.4vw,52px);line-height:1.02;font-style:italic;letter-spacing:.5px;color:#fff;
+/* ---------- Меню ---------- */
+#menu{position:fixed;z-index:20;top:0;bottom:0;left:0;width:min(420px,48vw);padding:calc(16px + var(--sa-t)) 20px calc(14px + var(--sa-b)) calc(20px + var(--sa-l));
+  background:linear-gradient(90deg,rgba(9,5,20,.95) 0%,rgba(9,5,20,.84) 72%,rgba(9,5,20,0) 100%);display:flex;flex-direction:column;gap:10px}
+.mhead{display:flex;flex-direction:column;gap:6px;flex:none}
+#menu h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1.02;font-style:italic;letter-spacing:.5px;color:#fff;
   text-shadow:0 0 6px #ff4fa8,0 0 22px #ff2e88,0 0 44px rgba(255,46,136,.6)}
-#menu .tag{margin:-4px 0 4px;color:#c9b8ff;font-size:14px}
-.carnav{display:flex;align-items:center;gap:10px}
-.carnav .arrow{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:26px;line-height:1;flex:none}
-.carnav .arrow:active{background:rgba(255,255,255,.18)}
+.prof{display:flex;align-items:center;gap:10px}
+.lvl{flex:none;min-width:34px;height:34px;padding:0 6px;border-radius:10px;display:grid;place-items:center;font:italic 17px "Russo One",sans-serif;color:#0b0716;background:linear-gradient(135deg,var(--cyan),#9a7bff)}
+.xp{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+.xp i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--pink));transition:width .6s}
+.money{flex:none;display:flex;align-items:center;gap:6px;font:italic 18px "Russo One",sans-serif;color:var(--gold)}
+.coin{display:inline-block;flex:none;width:.95em;height:.95em;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6b0,#ffd23f 45%,#c98a00);box-shadow:0 0 8px rgba(255,200,40,.7);vertical-align:-.12em}
+.page{display:flex;flex-direction:column;gap:9px;flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;padding:2px 2px 4px}
+.ptitle{display:flex;align-items:center;gap:10px;flex:none}
+.ptitle h2{margin:0;font:italic 24px/1 "Russo One",sans-serif;color:#fff;flex:1}
+.ptitle span{font-weight:800;color:var(--gold)}
+.back{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:26px;line-height:1;flex:none}
+.mode{display:grid;gap:2px;text-align:left;padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);flex:none}
+.mode b{font:italic 22px/1.05 "Russo One",sans-serif;color:#fff;font-weight:400}
+.mode span{font-size:13px;color:#c9b8ff;font-weight:700}
+.mode.main{background:linear-gradient(90deg,#ff2e88,#ff6a3d);border:0;box-shadow:0 0 24px rgba(255,46,136,.5),inset 0 -3px 0 rgba(0,0,0,.25)}
+.mode.main b{font-size:28px}
+.mode.main span{color:#ffe6f0}
+.mode:active,.tile:active,.stg:active{transform:scale(.98)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;flex:none}
+.tile{position:relative;height:48px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:12px;font-weight:800;letter-spacing:.3px}
+.badge{position:absolute;top:-7px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--pink);color:#fff;font:800 12px/20px "Exo 2",sans-serif;box-shadow:0 0 10px var(--pink)}
+.mfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:#b9aedd;flex:none}
+.mfoot .grow{margin-right:auto}
+.mfoot b{color:#fff}
+.chipbtn{height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:14px;font-weight:700}
+.keys{font-size:12px;color:#8f84b3;margin:0}
+.carnav{display:flex;align-items:center;gap:10px;flex:none}
+.carnav .arrow{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:26px;line-height:1;flex:none}
 .carnav .nm{flex:1;text-align:center}
-#cName{font-size:clamp(24px,3.2vw,32px);font-style:italic;line-height:1.05;color:#fff;text-shadow:0 0 18px rgba(45,226,255,.45)}
-#cCls{font-size:14px;color:#b9aedd}
-#stats{display:grid;gap:7px}
-.st{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:14px}
+#cName{font-size:clamp(22px,3vw,30px);font-style:italic;line-height:1.05;color:#fff;text-shadow:0 0 18px rgba(45,226,255,.45)}
+#cCls{font-size:13px;color:#b9aedd}
+#stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;flex:none}
+.st{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;font-size:13px}
 .st b{font-weight:700;color:#fff;text-align:right}
-.st i{grid-column:1/-1;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
-.st i u{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--cyan),var(--pink));transition:width .35s}
-.sw{display:flex;align-items:center;gap:10px}
-.sw>span{width:46px;font-size:14px;color:#b9aedd;flex:none}
-.sw>div{display:flex;flex-wrap:wrap;gap:7px}
+.st i{grid-column:1/-1;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;display:flex}
+.st i u{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),#9a7bff);transition:width .35s}
+.st i u+u{background:var(--gold)}
+.ups{display:grid;gap:6px;flex:none}
+.up{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1px 10px;padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.up b{font-size:14px;color:#fff}
+.up small{font-size:12px;color:#a99ccf}
+.pips{display:flex;gap:4px;margin-top:3px}
+.pips i{width:16px;height:5px;border-radius:2px;background:rgba(255,255,255,.15)}
+.pips i.on{background:var(--gold);box-shadow:0 0 6px rgba(255,210,63,.7)}
+.buy{grid-row:1/4;grid-column:2;min-width:92px;height:40px;padding:0 10px;border-radius:10px;background:rgba(255,210,63,.14);border:1px solid rgba(255,210,63,.5);color:var(--gold);font:italic 15px "Russo One",sans-serif;display:flex;align-items:center;justify-content:center;gap:5px}
+.buy:disabled{opacity:.4;cursor:default}
+.buy.done{background:none;border-color:var(--line);color:#a99ccf}
+.sw{display:flex;align-items:center;gap:8px;flex:none}
+.sw>span{width:44px;font-size:13px;color:#b9aedd;flex:none}
+.sw>div{display:flex;flex-wrap:wrap;gap:6px}
 .swatch{width:26px;height:26px;border-radius:50%;background:var(--c);border:2px solid rgba(255,255,255,.25);position:relative}
 .swatch.on{border-color:#fff;box-shadow:0 0 0 2px var(--pink),0 0 12px var(--c)}
 .swatch.off{background:repeating-linear-gradient(45deg,#333 0 4px,#222 4px 8px)}
-#go{margin-top:4px;height:62px;border-radius:14px;font:italic 28px "Russo One",sans-serif;color:#fff;letter-spacing:1px;
-  background:linear-gradient(90deg,#ff2e88,#ff6a3d);box-shadow:0 0 24px rgba(255,46,136,.55),inset 0 -3px 0 rgba(0,0,0,.25)}
-#go:active{transform:scale(.98)}
-.mfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:#b9aedd}
-.mfoot .best{margin-right:auto}
-.mfoot .best b{color:var(--gold);font-family:"Russo One",sans-serif;font-weight:400}
-.chipbtn{height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:14px;font-weight:700}
-.keys{font-size:13px;color:#8f84b3;margin:0}
+.big{flex:none;height:56px;border-radius:14px;font:italic 24px "Russo One",sans-serif;color:#fff;letter-spacing:.5px;
+  background:linear-gradient(90deg,#ff2e88,#ff6a3d);box-shadow:0 0 24px rgba(255,46,136,.5),inset 0 -3px 0 rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;gap:8px}
+.big.gold{background:linear-gradient(90deg,#ffc400,#ff8a00);color:#2a1300;box-shadow:0 0 24px rgba(255,170,0,.5)}
+.big.ok{background:rgba(20,40,30,.9);border:1px solid rgba(61,255,154,.55);color:#3dff9a;box-shadow:none}
+.big:disabled{filter:grayscale(.6);opacity:.6}
+#pgGarage .big{position:sticky;bottom:0;box-shadow:0 -12px 14px 4px rgba(9,5,20,.96)}
+.big.ok{background:#10251b}
+.big.ok:disabled{opacity:1;filter:none}
+.big.gold:disabled{opacity:1;filter:none;background:#3a2c10;color:#d9b35a;box-shadow:0 -12px 14px 4px rgba(9,5,20,.96)}
+.stages{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.stg{position:relative;text-align:left;padding:9px 11px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);display:grid;align-content:start;gap:2px;min-height:84px}
+.stg em{font:italic 13px "Russo One",sans-serif;color:var(--cyan)}
+.stg b{font-size:14px;color:#fff;line-height:1.15}
+.stg small{font-size:11px;color:#a99ccf;line-height:1.25}
+.stars{color:rgba(255,255,255,.22);letter-spacing:2px;font-size:15px}
+.stars .on{color:var(--gold);text-shadow:0 0 8px rgba(255,210,63,.8)}
+.stg.lock{opacity:.42}
+.stg.next{border-color:var(--pink);box-shadow:0 0 14px rgba(255,46,136,.45)}
+.page h3{margin:6px 0 0;font:800 13px "Exo 2",sans-serif;letter-spacing:1px;color:var(--cyan)}
+.task{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 10px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.task b{font-size:14px;color:#fff;font-weight:700;line-height:1.2}
+.task small{font-size:12px;color:#a99ccf}
+.task .bar{grid-column:1;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.task .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--pink))}
+.task.got{opacity:.5}
 @media (orientation:portrait),(max-width:640px){
-  #menu{top:auto;width:100%;max-height:58vh;padding:14px 16px calc(14px + var(--sa-b));gap:9px;
-    background:linear-gradient(0deg,rgba(9,5,20,.96) 0%,rgba(9,5,20,.88) 78%,rgba(9,5,20,0) 100%);padding-top:34px}
-  #menu h1{position:fixed;top:calc(14px + var(--sa-t));left:16px;font-size:34px}
-  #menu .tag{position:fixed;top:calc(56px + var(--sa-t));left:16px;margin:0}
-  #stats{grid-template-columns:1fr 1fr;gap:6px 14px}
-  .st{font-size:13px}
+  #menu{top:auto;width:100%;max-height:60vh;padding:30px 14px calc(12px + var(--sa-b));
+    background:linear-gradient(0deg,rgba(9,5,20,.97) 0%,rgba(9,5,20,.9) 82%,rgba(9,5,20,0) 100%)}
+  .mhead{position:fixed;top:calc(12px + var(--sa-t));left:14px;right:14px}
+  #menu h1{font-size:34px}
+  .mode b{font-size:19px}.mode.main b{font-size:24px}
   .keys{display:none}
 }
-/* телефон горизонтально: всё меню влезает в один экран без прокрутки */
 @media (orientation:landscape) and (max-height:520px){
-  #menu{width:min(430px,52vw);gap:6px;padding-top:calc(8px + var(--sa-t));padding-bottom:calc(8px + var(--sa-b))}
-  #menu h1{font-size:30px}
-  #menu .tag{display:none}
-  .carnav .arrow{width:38px;height:38px;font-size:22px}
-  #cName{font-size:22px}
-  #cCls{font-size:12px}
-  #stats{grid-template-columns:1fr 1fr;gap:4px 14px}
+  #menu{width:min(440px,54vw);gap:6px;padding-top:calc(8px + var(--sa-t));padding-bottom:calc(8px + var(--sa-b))}
+  #menu h1{font-size:28px}
+  .mhead{gap:4px}
+  .lvl{height:28px;min-width:28px;font-size:14px}
+  .money{font-size:16px}
+  .page{gap:6px}
+  .mode{padding:6px 14px}
+  .mode b{font-size:17px}.mode.main b{font-size:21px}
+  .mode span{font-size:12px}
+  .tile{height:40px;font-size:11px}
+  .carnav .arrow,.back{width:36px;height:36px;font-size:22px}
+  #cName{font-size:21px}
   .st{font-size:12px}
-  .st i{height:5px}
-  .sw{gap:6px}
-  .sw>span{width:38px;font-size:12px}
-  .sw>div{gap:5px;flex-wrap:nowrap}
+  .up{padding:5px 9px}
+  .buy{height:34px}
   .swatch{width:23px;height:23px}
-  #go{height:48px;font-size:24px;margin-top:2px;flex:none}
-  .chipbtn{height:34px;padding:0 12px;font-size:13px}
+  .sw>div{gap:5px}
+  .big{height:46px;font-size:21px}
+  .chipbtn{height:34px}
   .keys{display:none}
+  .ptitle h2{font-size:20px}
 }
 
 /* ---------- HUD ---------- */
@@ -121,6 +177,20 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 #zone.show{animation:zone 2.6s}
 #zone small{display:block;font:700 14px "Exo 2",sans-serif;letter-spacing:3px;color:#d8cfff;text-shadow:none}
 @keyframes zone{0%{opacity:0;transform:scale(.8)}15%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+#coinsL{display:flex;align-items:center;gap:5px;margin-top:3px;font:italic 16px "Russo One",sans-serif;color:var(--gold);text-shadow:0 1px 2px #000}
+#goal{margin-top:6px;padding:5px 9px;border-radius:10px;background:rgba(10,6,24,.55);border:1px solid rgba(255,46,136,.5);width:max-content;max-width:46vw}
+#goalT{font:italic 14px "Russo One",sans-serif;color:#fff;white-space:nowrap}
+#goal.ok{border-color:#3dff9a}
+#goal.ok #goalT{color:#3dff9a}
+.gbar{height:4px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:4px}
+.gbar i{display:block;height:100%;width:0;background:var(--pink)}
+#goal.ok .gbar i{background:#3dff9a}
+#prog{position:absolute;top:0;left:0;right:0;height:4px;background:rgba(255,255,255,.08)}
+#prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--pink));box-shadow:0 0 8px var(--pink)}
+#timer{position:absolute;top:calc(8px + var(--sa-t));left:50%;transform:translateX(-50%);font:italic 44px/1 "Russo One",sans-serif;color:#fff;text-shadow:0 0 14px rgba(45,226,255,.8),0 2px 0 rgba(0,0,0,.5)}
+#timer.low{color:#ff4a5a;text-shadow:0 0 16px rgba(255,0,40,.9);animation:blink .5s infinite alternate}
+#hud.timed #comboBox{top:calc(58px + var(--sa-t))}
+#hud.timed #chips{top:calc(142px + var(--sa-t))}
 #speedo{position:absolute;right:calc(14px + var(--sa-r));bottom:calc(10px + var(--sa-b));width:190px;height:190px}
 #topBtns{position:absolute;top:calc(10px + var(--sa-t));right:calc(12px + var(--sa-r));display:flex;gap:8px;pointer-events:auto;z-index:15}
 .ib{width:46px;height:46px;border-radius:50%;background:rgba(10,6,24,.55);border:1px solid var(--line);display:grid;place-items:center}
@@ -155,6 +225,9 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   #combo{font-size:32px}
   #comboBox{top:calc(64px + var(--sa-t))}
   #chips{top:calc(136px + var(--sa-t))}
+  #timer{top:calc(10px + var(--sa-t));font-size:34px}
+  #hud.timed #comboBox{top:calc(64px + var(--sa-t))}
+  #hud.timed #chips{top:calc(136px + var(--sa-t))}
   .pop{font-size:24px}.pop.mega{font-size:30px}
 }
 
@@ -163,6 +236,8 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   text-shadow:0 0 30px var(--pink),0 0 70px rgba(255,46,136,.7)}
 #count span{animation:cnt .9s forwards}
 #count span.go{color:#3dff9a;text-shadow:0 0 30px #3dff9a,0 0 70px rgba(61,255,154,.6)}
+#count span.bad{color:#ff4a5a;text-shadow:0 0 30px #ff2040,0 0 70px rgba(255,0,40,.6)}
+#count span.msg{font-size:clamp(34px,7vw,76px);text-align:center;padding:0 16px;animation:cnt 2.6s forwards}
 @keyframes cnt{0%{opacity:0;transform:scale(2)}20%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.7)}}
 
 /* ---------- Модальные окна ---------- */
@@ -177,6 +252,29 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .btn{flex:1;min-width:120px;height:54px;border-radius:12px;font:italic 20px "Russo One",sans-serif;background:rgba(255,255,255,.08);border:1px solid var(--line)}
 .btn.primary{background:linear-gradient(90deg,#ff2e88,#ff6a3d);border:0;box-shadow:0 0 20px rgba(255,46,136,.45)}
 #oScore{font:italic 56px/1 "Russo One",sans-serif;color:var(--gold);text-shadow:0 0 20px rgba(255,170,0,.7)}
+#oSub{font-size:14px;color:#c9b8ff;margin:-6px 0 8px;font-weight:700}
+.ostars{font-size:40px;letter-spacing:6px;line-height:1;margin:2px 0 6px}
+.ostars:empty{display:none}
+#oEarn{display:grid;gap:4px;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(255,210,63,.07);border:1px solid rgba(255,210,63,.3)}
+#oEarn div{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:#e8dcc0}
+#oEarn b{color:var(--gold);font:italic 15px "Russo One",sans-serif;font-weight:400}
+#oEarn .tot{border-top:1px solid rgba(255,210,63,.3);padding-top:5px;margin-top:2px;font-weight:800;color:#fff}
+#oEarn .tot b{font-size:19px}
+#oLvl{margin-top:10px;display:grid;gap:5px;font-size:14px;color:#c9b8ff;font-weight:700}
+#oLvl .lvup{color:var(--cyan);font:italic 18px "Russo One",sans-serif;text-shadow:0 0 12px rgba(45,226,255,.7)}
+#oTasks{display:grid;gap:4px;margin-top:8px}
+#oTasks div{font-size:14px;color:#3dff9a;font-weight:700}
+.card details{margin-top:12px}
+.card summary{cursor:pointer;font-size:14px;font-weight:700;color:#c9b8ff;padding:4px 0}
+.kick{font:800 13px "Exo 2",sans-serif;letter-spacing:1.5px;color:var(--cyan);margin-bottom:4px}
+.goalbox{display:grid;gap:2px;padding:12px 14px;border-radius:12px;background:rgba(255,46,136,.1);border:1px solid rgba(255,46,136,.45);margin-bottom:12px}
+.goalbox small{font-size:12px;font-weight:800;letter-spacing:1px;color:#ff9cc8}
+.goalbox b{font:italic 20px/1.2 "Russo One",sans-serif;font-weight:400;color:#fff}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:12px}
+.days div{display:grid;gap:3px;justify-items:center;padding:8px 2px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:11px;color:#a99ccf;font-weight:700}
+.days b{font:italic 13px "Russo One",sans-serif;font-weight:400;color:var(--gold)}
+.days .past{opacity:.4}
+.days .now{border-color:var(--gold);background:rgba(255,210,63,.14);box-shadow:0 0 14px rgba(255,210,63,.4);color:#fff}
 #oRec{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:10px;background:var(--pink);font:italic 16px "Russo One",sans-serif;animation:blink .5s infinite alternate}
 #oStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;margin-top:14px}
 #oStats div{display:flex;justify-content:space-between;gap:8px;font-size:15px;border-bottom:1px solid var(--line);padding-bottom:5px;color:#cfc6ee}
@@ -194,6 +292,20 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 #load{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--bg);font:italic 28px "Russo One",sans-serif;color:#fff;text-shadow:0 0 20px var(--pink)}
 #rotate{position:fixed;left:50%;top:calc(96px + var(--sa-t));transform:translateX(-50%);z-index:21;font-size:13px;color:#d8cfff;background:rgba(10,6,24,.7);padding:6px 12px;border-radius:12px;white-space:nowrap}
 @media (orientation:landscape){#rotate{display:none}}
+@media (orientation:landscape) and (max-height:520px){
+  .ocard{width:min(800px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start;padding:16px 18px}
+  .card{padding:16px 18px;max-height:96vh}
+  .card h2{font-size:24px;margin-bottom:8px}
+  #oScore{font-size:42px}
+  .ostars{font-size:30px}
+  #oEarn{margin-top:0}
+  .ocard .row{margin-top:10px}
+  .btn{height:46px;font-size:18px;min-width:100px}
+  .goalbox{padding:8px 12px;margin-bottom:8px}
+  .goalbox b{font-size:17px}
+  .up small{display:none}
+  .touch #goal{position:fixed;top:calc(64px + var(--sa-t));right:calc(12px + var(--sa-r));margin:0;max-width:40vw}
+}
 @media (prefers-reduced-motion:reduce){.pop,#zone.show,#count span,#combo.bump,.chip.ramp,#oRec{animation-duration:.01s}}
 </style>
 </head>
@@ -202,7 +314,9 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 <div id="fx"></div>
 
 <div id="hud" class="hide">
-  <div id="scoreBox"><div id="score">0</div><div id="bestL">РЕКОРД 0</div><div id="hpBar"><i></i></div><div id="dist">0,0 км</div></div>
+  <div id="prog" class="hide"><i></i></div>
+  <div id="scoreBox"><div id="score">0</div><div id="bestL">РЕКОРД 0</div><div id="hpBar"><i></i></div><div id="dist">0,0 км</div><div id="coinsL"><i class="coin"></i><span id="coinsN">0</span></div><div id="goal" class="hide"><span id="goalT"></span><div class="gbar"><i></i></div></div></div>
+  <div id="timer" class="hide">0:45</div>
   <div id="comboBox"><div id="combo">x1</div><div class="lbl">КОМБО</div><div id="comboBar"><i></i></div></div>
   <div id="chips"><span class="chip onc hide" id="chOnc"></span><span class="chip air hide" id="chAir"></span><span class="chip nos hide" id="chNos">НИТРО</span><span class="chip ramp hide" id="chRamp">ТРАМПЛИН ВПЕРЕДИ</span></div>
   <div id="pops"></div>
@@ -225,43 +339,100 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 <div id="count"></div>
 
 <div id="menu">
-  <h1 class="disp">ПОЛНЫЙ ГАЗ</h1>
-  <p class="tag">ночной город · суперкары · трафик</p>
-  <div class="carnav">
-    <button class="arrow" id="prev" aria-label="Предыдущая машина">‹</button>
-    <div class="nm"><div id="cName" class="disp">VORTEX GT</div><div id="cCls"></div></div>
-    <button class="arrow" id="next" aria-label="Следующая машина">›</button>
+  <div class="mhead">
+    <h1 class="disp">ПОЛНЫЙ ГАЗ</h1>
+    <div class="prof"><span class="lvl" id="pLvl" title="Уровень">1</span><div class="xp" aria-label="Опыт"><i id="pXp"></i></div><span class="money"><i class="coin"></i><span id="pMoney">0</span></span></div>
   </div>
-  <div id="stats"></div>
-  <div class="sw"><span>Цвет</span><div id="paints"></div></div>
-  <div class="sw"><span>Неон</span><div id="neons"></div></div>
-  <button id="go">ПОЕХАЛИ</button>
-  <div class="mfoot">
-    <span class="best">Рекорд <b id="mBest">0</b></span>
-    <button class="chipbtn" id="bHow">Как играть</button>
-    <button class="chipbtn" id="bSet">Настройки</button>
-    <button class="chipbtn" id="bFull" aria-label="Во весь экран">⛶</button>
-  </div>
-  <p class="keys">Клавиатура: ← → руль · ↑ газ · ↓ тормоз · Пробел нитро · C камера · P пауза</p>
+
+  <section class="page" id="pgHome">
+    <button class="mode main" data-mode="career"><b>КАРЬЕРА</b><span id="mCareer">15 этапов · звёзды и награды</span></button>
+    <button class="mode" data-mode="endless"><b>БЕСКОНЕЧНЫЙ ЗАЕЗД</b><span id="mEndless">рекорд 0</span></button>
+    <button class="mode" data-mode="time"><b>НА ВРЕМЯ</b><span id="mTime">чекпоинты добавляют секунды · рекорд 0</span></button>
+    <div class="tiles">
+      <button class="tile" data-go="garage">ГАРАЖ</button>
+      <button class="tile" data-go="tasks">ЗАДАНИЯ<span class="badge hide" id="taskBadge">0</span></button>
+      <button class="tile" id="bSet">НАСТРОЙКИ</button>
+      <button class="tile" id="bHow">КАК ИГРАТЬ</button>
+    </div>
+    <div class="mfoot"><span class="grow">Машина: <b id="curCar">VORTEX GT</b></span><button class="chipbtn" id="bFull" aria-label="Во весь экран">⛶ Весь экран</button></div>
+    <p class="keys">Клавиатура: ← → руль · ↑ газ · ↓ тормоз · Пробел нитро · C камера · P пауза</p>
+  </section>
+
+  <section class="page hide" id="pgGarage">
+    <div class="ptitle"><button class="back" aria-label="Назад">‹</button><h2>ГАРАЖ</h2></div>
+    <div class="carnav">
+      <button class="arrow" id="prev" aria-label="Предыдущая машина">‹</button>
+      <div class="nm"><div id="cName" class="disp">VORTEX GT</div><div id="cCls"></div></div>
+      <button class="arrow" id="next" aria-label="Следующая машина">›</button>
+    </div>
+    <div id="stats"></div>
+    <div class="ups" id="ups"></div>
+    <div class="sw"><span>Цвет</span><div id="paints"></div></div>
+    <div class="sw"><span>Неон</span><div id="neons"></div></div>
+    <button class="big" id="carAct">ВЫБРАНА</button>
+  </section>
+
+  <section class="page hide" id="pgCareer">
+    <div class="ptitle"><button class="back" aria-label="Назад">‹</button><h2>КАРЬЕРА</h2><span id="cStars">0/45 ★</span></div>
+    <div class="stages" id="stages"></div>
+  </section>
+
+  <section class="page hide" id="pgTasks">
+    <div class="ptitle"><button class="back" aria-label="Назад">‹</button><h2>ЗАДАНИЯ</h2></div>
+    <h3>НА СЕГОДНЯ</h3>
+    <div class="ups" id="daily"></div>
+    <h3>ДОСТИЖЕНИЯ</h3>
+    <div class="ups" id="achs"></div>
+  </section>
 </div>
 <div id="rotate">Поверни телефон горизонтально — обзор шире</div>
 
 <div id="pause" class="modal hide">
   <div class="card">
     <h2>ПАУЗА</h2>
+    <p id="pGoal" class="hide"></p>
     <div class="row"><button class="btn primary" id="pCont">ПРОДОЛЖИТЬ</button></div>
-    <div class="row"><button class="btn" id="pRestart">ЗАНОВО</button><button class="btn" id="pGarage">ГАРАЖ</button></div>
+    <div class="row"><button class="btn" id="pRestart">ЗАНОВО</button><button class="btn" id="pMenu">В МЕНЮ</button></div>
     <div class="row"><button class="btn" id="pSet">НАСТРОЙКИ</button></div>
   </div>
 </div>
 
 <div id="over" class="modal hide">
+  <div class="card ocard">
+    <div class="ocol">
+      <h2 id="oTitle">ЗАЕЗД ОКОНЧЕН</h2>
+      <div id="oSub"></div>
+      <div class="ostars stars" id="oStars"></div>
+      <div id="oScore">0</div>
+      <div id="oRec" class="hide">НОВЫЙ РЕКОРД!</div>
+      <div id="oLvl"></div>
+      <div id="oTasks"></div>
+    </div>
+    <div class="ocol">
+      <div id="oEarn"></div>
+      <details><summary>Статистика заезда</summary><div id="oStats"></div></details>
+      <div class="row"><button class="btn primary" id="oNext">ДАЛЕЕ</button><button class="btn" id="oAgain">ЕЩЁ РАЗ</button><button class="btn" id="oMenu">МЕНЮ</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="brief" class="modal hide">
   <div class="card">
-    <h2 id="oTitle">ЗАЕЗД ОКОНЧЕН</h2>
-    <div id="oScore">0</div>
-    <div id="oRec" class="hide">НОВЫЙ РЕКОРД!</div>
-    <div id="oStats"></div>
-    <div class="row"><button class="btn primary" id="oAgain">ЕЩЁ РАЗ</button><button class="btn" id="oGarage">ГАРАЖ</button></div>
+    <div class="kick" id="bZone">ЭТАП 1</div>
+    <h2 id="bName">Первая ночь</h2>
+    <div class="goalbox"><small>ЦЕЛЬ</small><b id="bGoal"></b></div>
+    <div class="pts" id="bStars"></div>
+    <p id="bInfo"></p>
+    <div class="row"><button class="btn primary" id="bStart">СТАРТ</button><button class="btn" id="bBack">НАЗАД</button></div>
+  </div>
+</div>
+
+<div id="bonus" class="modal hide">
+  <div class="card">
+    <h2>ЕЖЕДНЕВНЫЙ БОНУС</h2>
+    <p>Заходи каждый день подряд — награда растёт до 7-го дня.</p>
+    <div class="days" id="days"></div>
+    <div class="row"><button class="btn primary" id="bonusGet">ЗАБРАТЬ</button></div>
   </div>
 </div>
 
@@ -281,25 +452,32 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 <div id="howto" class="modal hide">
   <div class="card">
     <h2>КАК ИГРАТЬ</h2>
+    <h3>Режимы</h3>
+    <ul>
+      <li><b>Карьера</b> — 15 этапов в разных районах. У каждого своя цель: впритык, встречка, трамплины, бочка, скорость, время. Выполни цель до финиша — получишь звезду, а за очки ещё две.</li>
+      <li><b>Бесконечный заезд</b> — едешь, пока цела машина. Трафик с каждым километром гуще.</li>
+      <li><b>На время</b> — 45 секунд на старте, каждый чекпоинт добавляет время.</li>
+    </ul>
     <h3>Управление</h3>
     <ul>
-      <li>Телефон: ◀ ▶ слева — руль, справа — ГАЗ, ТОРМ и молния — нитро. Можно вести пальцем между кнопками.</li>
+      <li>Телефон: ◀ ▶ слева — руль, справа ГАЗ, ТОРМ и молния — нитро. Можно вести пальцем между кнопками. В настройках есть «Автогаз».</li>
       <li>Клавиатура: стрелки или WASD, Пробел — нитро, C — камера, P — пауза.</li>
       <li>В полёте ◀ ▶ крутят машину — делай бочку и приземляйся на колёса.</li>
     </ul>
     <h3>Очки</h3>
     <div class="pts">
-      <span>Близкий обгон (до 1,2 м)</span><b>100</b>
+      <span>Близкий проезд (до 1,2 м)</span><b>100</b>
       <span>Впритык (до 0,45 м)</span><b>250</b>
       <span>По встречке — всё ×2</span><b>×2</b>
       <span>Сквозь щель (две машины сразу)</span><b>600</b>
       <span>Слалом (3 подряд в разные стороны)</span><b>500</b>
-      <span>Езда по встречке</span><b>за секунду</b>
       <span>Трамплин: полёт / над машиной</span><b>350/с · 400</b>
       <span>Бочка в воздухе</span><b>1 500</b>
       <span>Каждый километр</span><b>300</b>
     </div>
-    <p>Каждый трюк поднимает КОМБО до ×10 и множит очки. 5 секунд без трюков или авария — комбо сгорает. Трюки заряжают нитро. Три сильные аварии — машина разбита.</p>
+    <p>Каждый трюк поднимает КОМБО до ×10 и множит очки. 5 секунд без трюков или удар — комбо сгорает. Трюки заряжают нитро.</p>
+    <h3>Деньги и гараж</h3>
+    <p>После заезда очки превращаются в кредиты, плюс по 10 за каждую монету с дороги. Синие канистры дают нитро. На кредиты покупай новые машины и улучшай двигатель, нитро, подвеску и броню. Ещё кредиты дают задания дня, достижения, новые уровни и ежедневный бонус.</p>
     <div class="row"><button class="btn primary" id="hClose">ПОНЯТНО</button></div>
   </div>
 </div>
@@ -314,6 +492,7 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 <script src="js/traffic.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/meta.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

@@ -540,17 +540,18 @@ void main(){ vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c*1.5*vF*vK, 
     }
 
     // ---------------- Расписание зон ----------------
-    reset(seed) {
+    reset(seed, start) {
+      const z0 = ZINFO[start] ? start : 'city';
       this.seed = seed >>> 0;
       this.rng = G.mulberry(seed * 9301 + 49297);
-      this.segs = [{ z: 'city', a: -1000, b: 24 }];
+      this.segs = [z0 === 'city' ? { z: 'city', a: -1000, b: 24 } : { z: z0, a: -2, b: LEN[z0][1] }];
       this.built = new Array(NCH).fill(null);
       this.gantries.forEach((g) => (g.visible = false));
       this.ferris.visible = false;
       this.pylons.forEach((g) => (g.visible = false));
       this.portalSigns.forEach((g) => (g.visible = false));
-      this.zone = 'city';
-      this.applyZone('city', 1);
+      this.zone = z0;
+      this.applyZone(z0, 1);
       G.U.uBend.value.set(0, 0);
       this.bendTarget.set(0, 0);
       this.bendT = 4;
